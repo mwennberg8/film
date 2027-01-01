@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.12.0';
+const FILM_VERSION = 'v1.12.1';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -2116,9 +2116,9 @@ document.addEventListener('keydown', (e) => {
 let forstaSynk = false;
 function hamtaBetyg(minst = 0) {
   if (!forstaSynk || Date.now() - SYNKAD < minst) return;
-  synka().then((nytt) => { if (nytt) { if (!hem.hidden) ritaTips(); fyllTipsrad(); if (location.hash === '#slumpa') ritaSlumpa(); if (location.hash === '#sedda') visaSedda(); else if (location.hash === '#minlista') { if (jagId()) visaLista(); } else if (!byterJag) ritaVem(); } });
+  synka().then((nytt) => { avisKolla().then(avisFraga); if (nytt) { if (!hem.hidden) ritaTips(); fyllTipsrad(); if (location.hash === '#slumpa') ritaSlumpa(); if (location.hash === '#sedda') visaSedda(); else if (location.hash === '#minlista') { if (jagId()) visaLista(); } else if (!byterJag) ritaVem(); } });
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) return; hamtaBetyg(3e4); if (!hem.hidden && HEMMARKE && HEMMARKE !== 'start') visaHem(); });   // ny dag, nya förslag
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (forstaSynk) avisKolla().then(avisFraga); hamtaBetyg(3e4); if (!hem.hidden && HEMMARKE && HEMMARKE !== 'start') visaHem(); });   // ny dag, nya förslag
 let ritaVagar = () => {};
 let titelInfo = null;   // titeln som visas: { k, t }
 function tryckBetyg(n) {
@@ -2378,7 +2378,7 @@ let AVIS = {};   // { id: enheten, pa: 1 (0 = avslaget här), fragad: 1 }
    Läs därför alltid om först, annars visar och sparar den ena det som gällde när den öppnades. */
 const lasAvis = () => (AVIS = lsGet(AVISSPAR, null) || {});
 lasAvis();
-let PUSHNYCKEL = lsGet(PUSHSPAR, ''), avisFel = '', avisJobb = false, avisKollar = false;
+let PUSHNYCKEL = lsGet(PUSHSPAR, ''), avisFel = '', avisJobb = false, avisKollar = false, avisFragat = false;
 const sparaAvis = (o) => { AVIS = { ...lasAvis(), ...o }; lsSet(AVISSPAR, AVIS); };
 addEventListener('storage', (e) => { if (e.key === AVISSPAR) { lasAvis(); if (AVIS.fragad) stangAvis(); ritaAvis(); } });
 function sattPushnyckel(n) {
@@ -2388,6 +2388,10 @@ function sattPushnyckel(n) {
 /* Väggplattan och tv:n är allas och ska inte ha några. */
 const avisPlats = () => !DEMO && !TVLAGE && Q.get('vagg') !== '1' && self === top && !!PUSHNYCKEL && !!jagId();
 const avisKan = () => 'serviceWorker' in navigator && 'PushManager' in window && typeof Notification !== 'undefined' && isSecureContext;
+/* På Android gäller tillåtelsen hela domänen och tas från den app som öppnades senast. Installeras Film & Serier,
+   eller öppnas en annan app härifrån som inte får avisera, nollställs den och prenumerationen dör, utan att någon
+   sagt nej. Då ska appen säga det och fråga igen, inte visa På. */
+const avisTappad = () => !!AVIS.pa && avisKan() && Notification.permission === 'default';
 const avisRad = () => 'n' + AVIS.id + '.' + jagId();
 const GAMMALAVIS = /\/dashboard\/film\/avis\/$/;
 /* Har någon av appens mottagare en prenumeration, eller bara den på adressen bara? */
@@ -2429,7 +2433,7 @@ async function avisPa() {
   if (avisJobb) return; avisJobb = true; avisFel = ''; let gick = false;
   try {
     const lov = await Notification.requestPermission();   // först, medan trycket räknas
-    if (lov === 'granted') { ritaAvis(); await avisTeckna(); sparaAvis({ pa:1 }); gick = true; await synka(); }
+    if (lov === 'granted') { ritaAvis(); await avisTeckna(); sparaAvis({ pa:1 }); gick = true; avisFragat = false; await synka(); }
     else if (lov !== 'denied') avisFel = 'Webbläsaren fick inget svar. Försök igen.';
   } catch (e) { avisFel = 'Det gick inte att slå på aviseringar (' + ((e && e.message) || e) + ').'; }
   avisJobb = false; sparaAvis({ fragad:1 }); stangAvis(); ritaAvis();
@@ -2441,7 +2445,8 @@ async function avisAv() {
 }
 /* Varje gång appen eller Inställningar öppnas. Webbläsaren avgör om de är på: finns det en prenumeration
    är de det, om man inte har stängt av dem här. Den kan ha bytt adress, och minidatorn stänger av en
-   som slutat svara. Bara ett nej i webbläsaren stänger av, inte att den ännu inte svarat. */
+   som slutat svara. Ett nej i webbläsaren kan komma från en annan app på domänen (se avisTappad), så valet här
+   står kvar och gäller igen när tillåtelsen kommer tillbaka. */
 async function avisKolla() {
   lasAvis(); if (avisJobb || avisKollar || AVIS.pa === 0 || !avisPlats() || !avisKan()) return;
   avisKollar = true;
@@ -2449,23 +2454,30 @@ async function avisKolla() {
     if (Notification.permission === 'granted') {
       if (!AVIS.pa && await avisFinns()) sparaAvis({ pa:1, fragad:1 });
       if (AVIS.pa && SPARLAGE !== 'fel') { const r = seddData()[avisRad()]; await avisTeckna(!!r && r[0] === 0); }
-    } else if (AVIS.pa && Notification.permission === 'denied') { avisSkriv(0); sparaAvis({ pa:0 }); }
+    }
   } catch (e) {} finally { avisKollar = false; ritaAvis(); }
 }
-/* Frågan ställs en gång, på startsidan. Sedan finns valet under Inställningar. */
+/* Android ändrar tillåtelsen en stund efter att appen har öppnats. */
+try { navigator.permissions.query({ name:'notifications' }).then((s) => { s.onchange = () => { if (forstaSynk) avisKolla().then(avisFraga); else ritaAvis(); }; }, () => {}); } catch (e) {}
+/* Frågan ställs en gång, på startsidan. Sedan finns valet under Inställningar. Har telefonen nollställt
+   tillåtelsen ställs den igen, högst en gång varje gång appen öppnas. */
 function avisFraga() {
-  lasAvis(); if (!forstaSynk || hem.hidden || document.hidden || AVIS.fragad || AVIS.pa || !avisPlats() || !avisKan() || Notification.permission === 'denied' || document.querySelector('dialog[open]')) return;
-  let d = $('avisark'); if (!d) { d = document.createElement('dialog'); d.id = 'avisark'; d.className = 'ark'; d.setAttribute('aria-labelledby', 'avisrubrik'); document.body.append(d); d.addEventListener('cancel', () => sparaAvis({ fragad:1 })); }
-  d.innerHTML = '<div><div class="ark-h"><span class="avisik">' + IK.klocka + '</span><div><h2 id="avisrubrik" tabindex="-1">Vill du ha aviseringar?</h2><p>Du får veta när någon tipsar dig, och när något du har sparat kommer till en av dina tjänster.</p></div></div>'
+  lasAvis(); if (!forstaSynk || hem.hidden || document.hidden || ((AVIS.fragad || AVIS.pa) && (!avisTappad() || avisFragat)) || !avisPlats() || !avisKan() || Notification.permission === 'denied' || document.querySelector('dialog[open]')) return;
+  let d = $('avisark'); if (!d) { d = document.createElement('dialog'); d.id = 'avisark'; d.className = 'ark'; d.setAttribute('aria-labelledby', 'avisrubrik'); document.body.append(d); d.addEventListener('cancel', avisNej); }
+  const igen = avisTappad(); avisFragat = true;
+  d.innerHTML = '<div><div class="ark-h"><span class="avisik">' + IK.klocka + '</span><div><h2 id="avisrubrik" tabindex="-1">' + (igen ? 'Slå på aviseringarna igen' : 'Vill du ha aviseringar?') + '</h2><p>' + (igen ? 'Telefonen har nollställt tillåtelsen, så just nu kommer inga. Det händer oftast när appen har installerats.' : 'Du får veta när någon tipsar dig, och när något du har sparat kommer till en av dina tjänster.') + '</p></div></div>'
     + '<button class="knapp pri" data-gor="avispa" style="margin-top:18px">Ja, slå på</button><button class="knapp" data-gor="avisnej">Inte nu</button><p class="avisnot">Du kan ändra dig under Inställningar.</p></div>';
   d.showModal(); $('avisrubrik').focus({ preventScroll:true });
 }
+/* Inte nu. Var de på förut räknas de som avstängda, så att frågan inte kommer varje gång. */
+function avisNej() { if (avisTappad()) { avisSkriv(0); sparaAvis({ fragad:1, pa:0 }); } else sparaAvis({ fragad:1 }); ritaAvis(); }
 const stangAvis = () => { const d = $('avisark'); if (d && d.open) d.close(); };
 function ritaAvis() {
   const e = $('aviskort'); if (!e) return; if (!avisPlats()) { insSatt('aviskort', '', ''); return; }
-  const nekad = avisKan() && Notification.permission === 'denied', pa = !!AVIS.pa && !nekad, kn = (k, t, pri) => '<div class="knappar"><button class="knapp' + (pri ? ' pri' : '') + '" data-gor="' + k + '"' + (avisJobb ? ' disabled' : '') + '>' + t + '</button></div>';
-  insSatt('aviskort', !avisKan() ? 'Går inte att slå på här' : nekad ? 'Blockerade i webbläsaren' : pa ? 'På' : 'Av', '<p>' + (!avisKan() ? (TELEFON_IOS && !iFonster() ? 'På iPhone fungerar de när appen ligger på hemskärmen. Tryck på Dela, välj Lägg till på hemskärmen och öppna appen därifrån.' : 'Den här webbläsaren kan inte ta emot aviseringar.') + '</p>'
+  const nekad = avisKan() && Notification.permission === 'denied', tappad = avisTappad(), pa = !!AVIS.pa && !nekad && !tappad, kn = (k, t, pri) => '<div class="knappar"><button class="knapp' + (pri ? ' pri' : '') + '" data-gor="' + k + '"' + (avisJobb ? ' disabled' : '') + '>' + t + '</button></div>';
+  insSatt('aviskort', !avisKan() ? 'Går inte att slå på här' : nekad ? 'Blockerade i webbläsaren' : tappad ? 'Behöver tillåtas igen' : pa ? 'På' : 'Av', '<p>' + (!avisKan() ? (TELEFON_IOS && !iFonster() ? 'På iPhone fungerar de när appen ligger på hemskärmen. Tryck på Dela, välj Lägg till på hemskärmen och öppna appen därifrån.' : 'Den här webbläsaren kan inte ta emot aviseringar.') + '</p>'
     : nekad ? 'De är blockerade i webbläsaren. Tryck på ikonen till vänster om adressen, eller håll ner appens ikon och välj appinfo, och tillåt aviseringar. Öppna sedan appen igen.</p>'
+    : tappad ? 'Telefonen har nollställt tillåtelsen, så just nu kommer inga. Det händer oftast när appen har installerats.</p>' + kn('avispa', 'Slå på igen', 1)
     : pa ? 'På för den här enheten. Du får veta när någon tipsar dig, och när något du har sparat kommer till en av dina tjänster.</p>' + kn('avisav', 'Stäng av')
     : 'Få veta när någon tipsar dig, och när något du har sparat kommer till en av dina tjänster. Gäller bara den här enheten.</p>' + kn('avispa', 'Slå på', 1))
     + (avisFel ? '<p class="fel" role="alert">' + esc(avisFel) + '</p>' : ''));
@@ -2588,7 +2600,7 @@ document.addEventListener('click', (ev) => {
   else if (d.gor === 'bortperson') { const id = jagId(); andraSedda((l, nu) => { l['p.' + id] = ['', nu]; }); bytTill(''); }
   else if (d.gor === 'seddrensa') { SF = SEDDTOMT(); ritaSedda(); }
   else if (d.gor === 'avispa') avisPa();
-  else if (d.gor === 'avisnej') { sparaAvis({ fragad:1 }); stangAvis(); }
+  else if (d.gor === 'avisnej') { avisNej(); stangAvis(); }
   else if (d.gor === 'avisav') avisAv();
   else if (d.gor === 'installera') installera();
   else if (d.gor === 'installdolj') { lsSet(GAMMAL ? 'film_flytt_dolj' : 'film_install_dolj2', 1); ritaInstall(); }

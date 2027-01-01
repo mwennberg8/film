@@ -20,6 +20,8 @@ avsnitt i `film.js` och tar sina förslag från `slumpaFram`.
 
 **Aviseringar** (sedan v1.9.0): minidatorn skickar dem (`server/avis.js`), `sw.js` tar emot. Appen frågar en gång, sedan finns valet
 under Inställningar. En ny tjänst i `TJANSTER` ska också in i `server/tjanster.js`.
+På Android gäller tillåtelsen hela domänen och tas från den av våra appar som öppnades senast. Den kan därför nollställas, och då
+frågar appen igen (`avisTappad`).
 
 **Inställningar** (sedan v1.12.0) är en lista med avsnitt som fälls ut. `insDel` gör raden, `insSatt` fyller den och visar vad som
 gäller nu, och ett tomt avsnitt döljs. API-nycklarna ligger under Avancerat. En länk dit anger fältet med `data-ins`.
