@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.21.2';
+const FILM_VERSION = 'v1.21.3';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -1563,7 +1563,6 @@ function ritaSlumpa() {
   if (location.hash !== '#slumpa') return;
   const p = personer(), valda = tittar(), jag = jagId(), krav = slKalla(), filt = aktiva(SLUMP.typ, SLF), fa = valda.filter((id) => antalAv(id) < 5);
   const f = document.activeElement, fokus = f && ovrig.contains(f) && f.dataset ? ['tittar', 'gor'].filter((k) => f.dataset[k]).map((k) => '[data-' + k + '="' + f.dataset[k] + '"]')[0] : '';
-  const rad = ovrig.querySelector('.sltitt'), rullad = rad ? rad.scrollLeft : 0;
   const kortet = ({ typ, t, d, varfor }) => {
     const b = harImdb() ? imdbSparat(typ, t) : 0;
     const k = typ[0] + t.id, mitt = mittAv(k), bilden = TVLAGE && t.backdrop_path;
@@ -1575,9 +1574,8 @@ function ritaSlumpa() {
   };
   const namnlista = (l) => l.map((id) => (id === jag ? 'dig' : esc(namnPa(id)))).join(', ').replace(/, ([^,]*)$/, ' och $1');
   ovrig.innerHTML = '<div class="slump">'
-    + (p.length ? '<h2 id="slvem">Vilka tittar?</h2>' : '')
-    + '<div class="slval">' + tittarRad()
-    + '<button class="chip slfil" data-gor="slfilter" aria-label="Filter' + (filt.length ? ', ' + filt.length + ' val gjorda' : '') + '">' + IK.filter + '<span>Filter</span>' + (filt.length ? '<em>' + filt.length + '</em>' : '') + '</button></div>'
+    + '<div class="slvh">' + (p.length ? '<h2 id="slvem">Vilka tittar?</h2>' : '')
+    + '<button class="chip slfil" data-gor="slfilter" aria-label="Filter' + (filt.length ? ', ' + filt.length + ' val gjorda' : '') + '">' + IK.filter + '<span>Filter</span>' + (filt.length ? '<em>' + filt.length + '</em>' : '') + '</button></div>' + tittarRad()
     /* Allt som är valt i filtret, på en rad. */
     + '<p class="slsum">' + [SLUMP.typ === 'tv' ? 'Serier' : 'Filmer', slKallaText(krav), ...filt.map((x) => x[2])].map(esc).join(' · ') + '</p>'
     + (fa.length && !SLUMP.fram && !SLUMP.laddar ? '<p class="slinfo">Fler betyg från ' + namnlista(fa) + ' ger bättre förslag.</p>' : '')
@@ -1585,7 +1583,6 @@ function ritaSlumpa() {
     + '<div role="status" id="slsvar">' + (SLUMP.laddar ? Array(3).fill('<span class="slk vantar" aria-hidden="true"><span class="affisch"></span><span class="slt"></span></span>').join('') + '<span class="dold">Letar förslag</span>'
       : SLUMP.fel ? felruta(SLUMP.fel) : !SLUMP.fram ? '' : SLUMP.fram.length ? SLUMP.fram.map(kortet).join('')
       : '<div class="tom"><b>Inga fler förslag</b>' + (filt.length ? 'Ta bort något i filtret' + (krav === 'mina' ? ' eller välj Allt, även hyra' : '') + '. Slumpa igen för att börja om.' : krav === 'mina' ? 'Välj Allt, även hyra, i filtret eller slumpa igen för att börja om.' : 'Slumpa igen för att börja om.') + '</div>') + '</div></div>';
-  if (rullad) ovrig.querySelector('.sltitt').scrollLeft = rullad;
   const e = fokus && ovrig.querySelector(fokus); if (e) e.focus({ preventScroll:true });
 }
 async function slumpa() {

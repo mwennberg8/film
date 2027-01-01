@@ -212,16 +212,15 @@ svg{width:20px;height:20px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-wi
 .slrad small{display:block;font-size:13.5px;color:var(--dim)}
 .slump{padding:4px var(--kant) 24px;max-width:760px}
 .slump h2{font-size:14px;font-weight:680;color:var(--dim)}
-.slval{display:flex;align-items:flex-start;gap:12px;margin-top:6px}
-/* Marginalerna ger plats åt ringen, som annars klipps när raden rullar. */
-.sltitt{flex:1;min-width:0;display:flex;gap:16px;overflow-x:auto;scrollbar-width:none;margin:0 0 0 -5px;padding:5px 5px 0}
-.sltitt::-webkit-scrollbar{display:none}
-.sltitt button{position:relative;flex:0 0 auto;min-width:50px;max-width:74px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:680;color:var(--ink)}
+.slvh{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+/* Alla personer syns alltid: får de inte plats på en rad blir det två. */
+.sltitt{display:flex;flex-wrap:wrap;gap:12px 6px;margin:4px 0 0 -9px;padding:5px 0 0}
+.sltitt button{position:relative;flex:0 0 64px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:680;color:var(--ink)}
 .sltitt span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sltitt i{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:19px;font-weight:760}
 .sltitt [aria-pressed=true] i{box-shadow:0 0 0 2px var(--bg),0 0 0 4.5px var(--acc)}
 .sltitt [aria-pressed=false]{color:var(--dim)}.sltitt [aria-pressed=false] i{opacity:.42}
-.slfil{margin-top:7px;flex:0 0 auto}.slval>.slfil:first-child{margin-top:0}
+.slfil{flex:0 0 auto;margin-left:auto}
 .slfil em{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--acc);color:var(--acc-ink);font-style:normal;font-size:12px;font-weight:760;line-height:20px;text-align:center}
 @media (max-width:359px){.slfil span{display:none}}
 .slsum{margin-top:9px;font-size:13.5px;line-height:1.4;color:var(--dim)}
@@ -316,7 +315,7 @@ html:has(.ark[open]){overflow:hidden}
 .ark-h h2{font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.2;overflow-wrap:anywhere;outline:0}
 .ark-h p{margin-top:3px;font-size:14px;line-height:1.4;color:var(--dim)}
 .ark-h .rund{align-self:flex-start}
-.ark .sltitt{margin-top:16px}.ark .sltitt i{width:58px;height:58px;font-size:23px}.ark .sltitt button{min-width:62px}
+.ark .sltitt{margin-top:16px;margin-left:-8px}.ark .sltitt i{width:58px;height:58px;font-size:23px}.ark .sltitt button{flex-basis:74px}
 .ark .sltitt [aria-pressed=false]{color:var(--ink)}.ark .sltitt [aria-pressed=false] i{opacity:1}
 .sltitt .tvm{background:var(--ink);color:var(--bg)}.tvm svg{width:28px;height:28px}
 .ark .sltitt small{margin-top:-5px;font-size:12px;font-weight:500;color:var(--dim)}
