@@ -1,0 +1,49 @@
+# Film & Serier
+
+Ren HTML, CSS och JS utan byggsteg, publicerad med GitHub Pages från `main` (mwennberg8.github.io/film). En push
+till `main` är live inom en minut. Kommentarer, namn och commits skrivs på svenska.
+
+`index.html` + `film.js`: egen liten app som visar vad som finns på
+streamingtjänsterna i Sverige. Öppnas från raden med appar i TV-popupen
+(`filmOppna` i `js/styrning.js` i repot `dashboard`). Titlar och tjänster kommer från TMDB, priser
+från Movie of the Night och IMDb-betyg från OMDb. Nycklarna matas in i appen och delas via Homeys
+Logic-variabel `film_app_v1` – de får aldrig läggas i repot. Egna betyg (betyg =
+sedd), listan Sparade och valda tjänster sparas per person i `film_sedda_v2` och slås ihop rad för rad. Demoläge:
+`index.html?demo=1`. Bara ägarens enheter får välja
+person, andra låses med en personlig länk från Inställningar (v1062). Länken fungerar också
+för någon utanför hemmet (sedan v1058): deras telefon går via minidatorn, se `server/README.md`, prov:
+`node server/prov.js`. Appen har egna färger (Biosalong, sedan v1051) och
+följer inte dashboardens. Tips mellan personer (v1.2.0) ligger som egna rader
+i samma variabel, se "Tips" i `film.js`. Nya radtyper måste också in i
+`server/rader.js`, och den ligger på minidatorn: den ska uppdateras först. Svajpa (v1.4.0) är ett eget
+avsnitt i `film.js` och tar sina förslag från `slumpaFram`.
+
+**Aviseringar** (sedan v1.9.0): minidatorn skickar dem (`server/avis.js`), `sw.js` tar emot. Appen frågar en gång, sedan finns valet
+under Inställningar. En ny tjänst i `TJANSTER` ska också in i `server/tjanster.js`.
+
+**På tv** (sedan v1.5.0): samma sida med `?tv=1`, som också laddar `tv/tv.js` (fjärrkontroll, koppling)
+och `tv/tv.css`. Tv:n är den fasta personen `tv` (`TVID`): inga egna betyg, räknas inte i `personer()`.
+Den kopplas med en QR-kod som ägarens telefon öppnar (`visaTvPar`) och synkar sedan som en inbjuden. Android-appen
+ligger i `tv/app` (`bygg.sh`) och blir `tv.apk`. Nyckeln den signeras med ligger **inte** i repot.
+Höj `versionCode` när appen byggs om. Prova allt nytt också med `?tv=1` i 960 × 540.
+
+**Länkar till tjänsterna** (sedan v1.6.0): på Android pekar de på tjänstens egen app (`app` i `TJANSTER`, `utlank`), med webbsidan
+som reserv. TV4, SVT och Viaplay slås upp i `lankar/*.json`, som `.github/workflows/lankar.yml` hämtar på nytt varje måndag.
+
+## Adresserna
+
+Till och med v1.10.0 låg appen i repot `dashboard` under `/dashboard/film/`, inuti Dashboard-appens område. Den adressen ska
+**fungera som förut** för dem som redan använder den, och för tv-appen (`?tv=1`) och väggplattan (`?vagg=1`). Där ligger en
+liten sida som laddar `index.html` härifrån (`GAMMAL` i `film.js`). Använd därför `ADRESS` för filer som hämtas från koden,
+aldrig en relativ adress. Aviseringarna tas emot av `dashboard/film/avis.js` där och av `sw.js` här. Har telefonen öppnat den
+nya adressen gäller bara den. Lagringen delas med Dashboard, för de ligger på samma domän: inloggningen till Homey ligger i
+`homeycred_v1`.
+
+## Version och innan du pushar
+
+- Höj `FILM_VERSION` i `film.js` vid varje ändring. Ändras listan `SKAL` i `sw.js`, höj `CACHE`.
+- `for f in *.js server/*.js tv/*.js; do node --check "$f"; done`, och `node server/prov.js` om servern är ändrad.
+- Prova demoläget och `?tv=1` utan JS-fel.
+
+Commits är en rad som börjar med versionen: `v1.11.0: …`. Arbeta på en egen gren om inget annat sägs. Pusha till `main` när
+ägaren ber om att ändringen ska bli live.
