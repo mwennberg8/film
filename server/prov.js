@@ -98,7 +98,8 @@ if (!KVAR) (async () => {
   prov('en första avisering till varje ny enhet, och inga om gamla tips', a.length === 1 && b.length === 1 && a[0].titel === 'Aviseringarna är på' && !osignerade);
   h = las('film_sedda_v2'); h['rm50.aa'] = [[['gg', nu + 1, 'Se den']], nu + 1]; satt('film_sedda_v2', h); await ny(); b = t2();
   prov('ett tips skickas en gång, bara till mottagaren', b.length === 1 && b[0].titel === 'Alex tipsar dig om Film 50' && b[0].text === '”Se den”' && b[0].url === '#film/50' && !t1().length);
-  T1.svar = 500; await synk(KOD, { 'rt51.gg':[[['aa', nu + 1, '']], nu + 1] }); await ny(); const forst = t1().length; T1.svar = 201; await ny(); a = t1();
+  T1.svar = 500; await synk(KOD, { 'rt51.gg':[[['aa', nu + 1, '']], nu + 1] }); h = las('film_sedda_v2'); h['rm56.aa'] = [[['gg', nu + 1, '']], nu + 1]; satt('film_sedda_v2', h); await ny(600); const forst = t1().length;
+  prov('ett tillfälligt fel hos en telefon stoppar inte de andra', t2().length === 1); T1.svar = 201; await ny(); a = t1();
   prov('ett tips som inte gick fram skickas igen', !forst && a.length === 1 && a[0].url === '#serie/51' && a[0].titel.startsWith('Gäst'));
   h = las('film_sedda_v2'); Object.assign(h, { 'sm60.aa':[1, nu, nu], 'sm61.aa':[1, nu, nu], 'sm62.aa':[1, nu, nu], 'm62.aa':[7, nu + 1, nu], 'sm63.gg':[1, nu, nu] }); satt('film_sedda_v2', h);
   /* En ny dag: bryggan startas om med minnet från i går. */
@@ -113,6 +114,12 @@ if (!KVAR) (async () => {
   prov('flera titlar samma dag blir en avisering', a.length === 1 && a[0].titel === '2 titlar du har sparat går att se nu' && a[0].url === '#minlista' && /SVT Play/.test(a[0].text));
   T1.svar = 410; h = las('film_sedda_v2'); h['rm52.gg'] = [[['aa', nu + 2, '']], nu + 2]; satt('film_sedda_v2', h); await ny(); T1.svar = 201;
   prov('en enhet som slutat ta emot tas bort', las('film_sedda_v2')['naaaaaaaa.aa'][0] === 0 && las('film_sedda_v2')['m603.aa'][0] === 8);
+  prov('tipset som inte gick fram väntar', !t1().length && minne().vantar.length === 1);
+  h = las('film_sedda_v2'); h['rm54.gg'] = [[['aa', nu + 2, 'Och den här']], nu + 2]; h['rm55.gg'] = [[['aa', nu + 2, '']], nu + 2]; satt('film_sedda_v2', h); await ny();
+  h = las('film_sedda_v2'); h['bm55.aa'] = [nu + 3, nu + 3]; h['naaaaaaaa.aa'] = [T1.rad, nu + 9]; satt('film_sedda_v2', h); await ny(); a = t1();
+  prov('och kommer en gång när telefonen är på igen, utan det som stängts', a.map((x) => x.url).sort().join() === '#film/52,#film/54' && !minne().vantar.length);
+  await ny(); prov('bara en gång', !t1().length);
+  h = las('film_sedda_v2'); h['naaaaaaaa.aa'] = [0, nu + 10]; satt('film_sedda_v2', h); await ny();
   await synk(KOD, { 'ngggggggg.gg':[0, nu + 3] }); await ny(); h = las('film_sedda_v2'); h['rm53.aa'] = [[['gg', nu + 2, '']], nu + 2]; satt('film_sedda_v2', h); await ny();
   prov('avslagna aviseringar skickas inte', !t2().length && !t1().length); h = las('film_sedda_v2');
   /* Ett betyg som sätts hemma syns, och en övertagen öppen del kan inte skriva åt andra. */

@@ -26,6 +26,8 @@ samma rad som tjänsterna (`d:<k>` dold, `v:<k>` visas), så läs tjänsterna me
 under Inställningar. En ny tjänst i `TJANSTER` ska också in i `server/tjanster.js`.
 På Android gäller tillåtelsen hela domänen och tas från den av våra appar som öppnades senast. Den kan därför nollställas, och då
 frågar appen igen (`avisTappad`).
+`avisvakt.js` (v1.17.0) laddas av de andra apparna på domänen och frågar där också, på en telefon som har aviseringarna på. Prenumerationen
+tecknas sedan om i en osynlig ram (`?avis=1`). En ny app på domänen ska ladda den. Ett tips som inte går fram väntar i två dygn (`m.vantar`).
 
 **Inställningar** (sedan v1.12.0) är en lista med avsnitt som fälls ut. `insDel` gör raden, `insSatt` fyller den och visar vad som
 gäller nu, och ett tomt avsnitt döljs. API-nycklarna ligger under Avancerat. En länk dit anger fältet med `data-ins`.
