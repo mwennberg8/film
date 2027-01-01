@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.17.0';
+const FILM_VERSION = 'v1.17.1';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -2583,9 +2583,10 @@ async function avisKolla() {
 /* Android ändrar tillåtelsen en stund efter att appen har öppnats. */
 try { navigator.permissions.query({ name:'notifications' }).then((s) => { s.onchange = () => { if (forstaSynk) avisKolla().then(avisFraga); else ritaAvis(); }; }, () => {}); } catch (e) {}
 /* Frågan ställs en gång, på startsidan. Sedan finns valet under Inställningar. Har telefonen nollställt
-   tillåtelsen ställs den igen, högst en gång varje gång appen öppnas. */
+   tillåtelsen ställs den igen, högst en gång varje gång appen öppnas, och då på vilken sida som helst: den som öppnar appen
+   från en avisering hamnar på en titel och fick annars aldrig veta att det var den sista (v1.17.1). */
 function avisFraga() {
-  lasAvis(); if (!forstaSynk || hem.hidden || document.hidden || ((AVIS.fragad || AVIS.pa) && (!avisTappad() || avisFragat)) || !avisPlats() || !avisKan() || Notification.permission === 'denied' || document.querySelector('dialog[open]')) return;
+  lasAvis(); if (!forstaSynk || (hem.hidden && (!avisTappad() || /^#(bjud|tv)\//.test(location.hash))) || document.hidden || ((AVIS.fragad || AVIS.pa) && (!avisTappad() || avisFragat)) || !avisPlats() || !avisKan() || Notification.permission === 'denied' || document.querySelector('dialog[open]')) return;
   let d = $('avisark'); if (!d) { d = document.createElement('dialog'); d.id = 'avisark'; d.className = 'ark'; d.setAttribute('aria-labelledby', 'avisrubrik'); document.body.append(d); d.addEventListener('cancel', avisNej); }
   const igen = avisTappad(); avisFragat = true;
   d.innerHTML = '<div><div class="ark-h"><span class="avisik">' + IK.klocka + '</span><div><h2 id="avisrubrik" tabindex="-1">' + (igen ? 'Slå på aviseringarna igen' : 'Vill du ha aviseringar?') + '</h2><p>' + (igen ? 'Telefonen har nollställt tillåtelsen, så just nu kommer inga. Det händer oftast när appen har installerats.' : 'Du får veta när någon tipsar dig, och när något du har sparat kommer till en av dina tjänster.') + '</p></div></div>'
