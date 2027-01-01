@@ -18,6 +18,10 @@ i samma variabel, se "Tips" i `film.js`. Nya radtyper måste också in i
 `server/rader.js`, och den ligger på minidatorn: den ska uppdateras först. Svajpa (v1.4.0) är ett eget
 avsnitt i `film.js` och tar sina förslag från `slumpaFram`.
 
+**Dolda tjänster** (sedan v1.16.0): det som bara finns på en dold tjänst är inte med på startsidan, i Visa alla, Slumpa, Svajpa och Liknande
+(`baraDold`, `uppfyller`). Sök, Sparade och Sedda visar allt. Crunchyroll är dold från början (`DOLDSTD`). Personens ändringar ligger i
+samma rad som tjänsterna (`d:<k>` dold, `v:<k>` visas), så läs tjänsterna med `mina()` och skriv med `radMina()`.
+
 **Aviseringar** (sedan v1.9.0): minidatorn skickar dem (`server/avis.js`), `sw.js` tar emot. Appen frågar en gång, sedan finns valet
 under Inställningar. En ny tjänst i `TJANSTER` ska också in i `server/tjanster.js`.
 På Android gäller tillåtelsen hela domänen och tas från den av våra appar som öppnades senast. Den kan därför nollställas, och då
