@@ -233,3 +233,4 @@ html.tv[data-theme=dark]{--bg:#14090b;--kort:#29161a;--line:rgba(255,225,220,.12
 .tv .folkk.tvf .ansikte{outline:3px solid var(--ink)}
 .tv .folkk b{font-size:14.5px}.tv .folkk small{font-size:14px}
 .tv .person{display:none}
+.tv [id^=serie-] .rad{padding-top:14px;margin-top:0}
