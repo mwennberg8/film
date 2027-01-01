@@ -6,11 +6,12 @@
      UT/gast.json (det inbjudna skickat, kontrolleras igen)  ->  Homey film_sedda_v2
      adressen utifrån                                        ->  Homey film_adress_v1
      den publika nyckeln för aviseringar                     ->  Homey film_push_v1
+     det som är nytt på tjänsterna (nytt.js)                 ->  Homey film_nytt_v1
 
-   Använder Homey CLI:ns inloggning, som backupen. Skriver bara de tre variablerna ovan.
+   Använder Homey CLI:ns inloggning, som backupen. Skriver bara de fyra variablerna ovan.
    Skickar också aviseringarna, se avis.js. */
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
-const { RAD, rad, egna, nyare, synlig } = require('./rader.js'), avis = require('./avis.js');
+const { RAD, rad, egna, nyare, synlig } = require('./rader.js'), avis = require('./avis.js'), nytt = require('./nytt.js');
 
 const IN = process.env.FILM_IN || '/in', UT = process.env.FILM_UT || '/ut', ADRESS = process.env.FILM_ADRESS || '';
 const HOMEY_ID = process.env.HOMEY_ID || '65ae5b626f8c3918be8a18e2';
@@ -27,10 +28,10 @@ async function anslut() {
   return h.authenticate({ strategy:['localSecure', 'local', 'remoteForwarded', 'cloud'] });
 }
 
-let api = null, id = {}, senast = '';
+let api = null, id = {}, senast = '', nyttSkrivs = false;
 async function hittaVariabler() {
   const alla = Object.values(await api.call({ method:'GET', path:VAG }));
-  id = {}; for (const v of alla) if (/^film_(sedda_v2|app_v1|inbjudan_v1|adress_v1|push_v1)$/.test(v.name)) id[v.name] = v.id;
+  id = {}; for (const v of alla) if (/^film_(sedda_v2|app_v1|inbjudan_v1|adress_v1|push_v1|nytt_v1)$/.test(v.name)) id[v.name] = v.id;
 }
 async function las(namn) {
   if (!id[namn]) return {};
@@ -70,14 +71,16 @@ async function varvet() {
   const rader = {};
   for (const k of Object.keys(sedda)) { const m = RAD.exec(k); const v = m && m[2] !== '0' ? synlig(k, sedda[k], oppna) : null; if (v) rader[k] = v; }
   const v = (f) => (app[f] && app[f].v) || '';
-  const text = JSON.stringify(oppna.length ? { inbjudna, rader, falt:{ nyckel:v('nyckel'), prisnyckel:v('prisnyckel'), imdbnyckel:v('imdbnyckel') }, mina:v('mina') || [], push:PUSHNYCKEL } : { inbjudna, rader:{}, falt:{}, mina:[] });
+  const text = JSON.stringify(oppna.length ? { inbjudna, rader, falt:{ nyckel:v('nyckel'), prisnyckel:v('prisnyckel'), imdbnyckel:v('imdbnyckel') }, mina:v('mina') || [], push:PUSHNYCKEL, nytt:nytt.text() } : { inbjudna, rader:{}, falt:{}, mina:[] });
   if (text !== senast) { const f = path.join(IN, 'fran_homey.json'); fs.writeFileSync(f + '.ny', text, { mode:0o640 }); fs.renameSync(f + '.ny', f); senast = text; }
 
-  if (varv % 180 === 1) for (const [namn, varde] of [['film_adress_v1', ADRESS], ['film_push_v1', PUSHNYCKEL]]) {
+  if (varv % 180 === 1 || nyttSkrivs) for (const [namn, varde] of [['film_adress_v1', ADRESS], ['film_push_v1', PUSHNYCKEL], ['film_nytt_v1', nytt.text()]]) {
     if (!varde) continue;
     const har = id[namn] ? (await api.call({ method:'GET', path:VAG + id[namn] })).value : '';
     if (har !== varde) { await skrivVar(namn, varde); logga(namn + ' lades i Homey'); }
   }
+  nyttSkrivs = false;
+  nytt.kor(app, logga).then((ja) => { if (ja) nyttSkrivs = true; });
   avisera(sedda, inbjudan, app);
 }
 /* Vid sidan av varvet, så att en seg filmdatabas inte försenar betygen. */

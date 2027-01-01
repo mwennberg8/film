@@ -7,7 +7,7 @@ const nu = Math.floor(Date.now() / 1000), KOD = crypto.randomBytes(32).toString(
 const vars = {};
 const satt = (namn, o) => { const v = Object.values(vars).find((x) => x.name === namn), id = v ? v.id : crypto.randomUUID(); vars[id] = { id, name:namn, type:'string', value:typeof o === 'string' ? o : JSON.stringify(o) }; };
 const las = (namn) => { const v = Object.values(vars).find((x) => x.name === namn); return v && (v.value[0] === '{' ? JSON.parse(v.value) : v.value); };
-satt('film_app_v1', { nyckel:{ v:'provnyckel', t:1 }, mina:{ v:['netflix'], t:1 }, lista:{ v:['m1'], t:1 } });
+satt('film_app_v1', { nyckel:{ v:'provnyckel', t:1 }, prisnyckel:{ v:'motn-key-prov', t:1 }, mina:{ v:['netflix'], t:1 }, lista:{ v:['m1'], t:1 } });
 satt('film_sedda_v2', { 'p.aa':['Alex', 5], 'p.gg':['Gäst', 5], 'p.xx':['Stängd', 5], 'm603.aa':[8, 5, 5], 'sm9.aa':[1, 5, 5], 'j.aa':[['svt'], 5], 'm1.0':[3, 1, 1],
   'rm30.aa':[[['gg', 5, 'Se den'], ['xx', 5, 'hemlig hälsning']], 5], 'rm31.aa':[[['xx', 5, 'hemlig hälsning']], 5], 'bm32.aa':[5, 5] });
 if (!KVAR) satt('film_inbjudan_v1', { gg:[KOD, 5, 1], xx:[AV, 5, 0] });
@@ -26,6 +26,13 @@ function signerad(huvud, publik) {
   return j.aud === 'https://fcm.googleapis.com' && j.exp * 1000 > Date.now() && crypto.verify('sha256', Buffer.from(m[1] + '.' + m[2]), { key, dsaEncoding:'ieee-p1363' }, Buffer.from(m[3], 'base64url'));
 }
 /* Pushtjänsten och filmdatabasen. */
+const MOTN = { fragor:[], svar:(q) => {
+  const t = (x) => Math.floor(Date.now() / 1000) + x * 86400, s = (id) => ({ id, type:'subscription' });
+  const rad = (showId, nar, tj, typ, season) => ({ showId, timestamp:nar && t(nar), service:s(tj), streamingOptionType:typ, ...(season ? { season } : {}) });
+  const l = { 'new.show':[[rad('a', -1, 'netflix', 'subscription'), rad('a', -2, 'svtplay', 'free')], [rad('b', -3, 'tv4play', 'free'), rad('c', -3, 'prime', 'rent'), rad('d', -3, 'netflix', 'subscription'), rad('e', -3, 'plex', 'free')]],
+    'new.season':[[rad('b', -3, 'tv4play', 'free', 1), rad('f', -2, 'hbo', 'subscription', 4), rad('f', -2, 'hbo', 'subscription', 3)]], 'expiring.show':[[rad('g', 5, 'netflix', 'subscription'), rad('h', 0, 'netflix', 'subscription')]] }[q.get('change_type') + '.' + q.get('item_type')];
+  const i = Number(q.get('cursor')) || 0; return { changes:l[i], hasMore:i + 1 < l.length, nextCursor:String(i + 1), shows:{ a:{ tmdbId:'movie/70' }, b:{ tmdbId:'tv/71' }, c:{ tmdbId:'movie/72' }, d:{ tmdbId:'' }, e:{ tmdbId:'movie/73' }, f:{ tmdbId:'tv/74' }, g:{ tmdbId:'movie/75' }, h:{ tmdbId:'movie/76' } } };
+} };
 const UTBUD = { 9:{ flatrate:[{ provider_id:8, provider_name:'Netflix' }] } }; let osignerade = 0;
 http.createServer((q, s) => {
   const u = new URL(q.url, 'http://x'), delar = []; q.on('data', (d) => delar.push(d)); q.on('end', () => {
@@ -33,7 +40,8 @@ http.createServer((q, s) => {
       const t = TELEFONER[u.searchParams.get('till').split('/').pop()]; if (!signerad(q.headers.authorization, las('film_push_v1'))) osignerade++;
       s.statusCode = t.svar; if (t.svar === 201) t.fatt.push(packaUpp(t, Buffer.concat(delar))); s.end(); return;
     }
-    const m = /^\/3\/(movie|tv)\/(\d+)(\/watch\/providers)?$/.exec(u.pathname); s.end(JSON.stringify(m[3] ? { results:{ SE:UTBUD[m[2]] || {} } } : { title:'Film ' + m[2], backdrop_path:'/b.jpg' }));
+    if (u.pathname === '/v4/changes') { MOTN.fragor.push(u.search); if (q.headers['x-api-key'] !== 'motn-key-prov') s.statusCode = 401; s.setHeader('x-quota-granted', 1000); s.setHeader('x-quota-used', 50); s.end(JSON.stringify(MOTN.svar(u.searchParams))); return; }
+    const m = /^\/3\/(movie|tv)\/(\d+)(\/watch\/providers)?$/.exec(u.pathname); s.end(JSON.stringify(m[3] ? { results:{ SE:UTBUD[m[2]] || {} } } : { title:'Film ' + m[2], backdrop_path:'/b.jpg', poster_path:'/p.jpg', popularity:Number(m[2]), vote_count:9 }));
   });
 }).listen(HPORT + 2);
 /* Den låtsade Homey: samma svar som /api/manager/logic/variable, med CORS för appens prov. */
@@ -48,7 +56,7 @@ http.createServer((q, s) => {
   });
 }).listen(HPORT);
 fs.writeFileSync(path.join(M, 'homey.js'), `module.exports={call:async({method,path,body})=>{const r=await fetch('http://127.0.0.1:${HPORT}'+path,{method,body:body&&JSON.stringify(body)});return r.json();}};`);
-const env = { ...process.env, FILM_IN:path.join(M, 'in'), FILM_UT:path.join(M, 'ut'), FILM_SOCKET:path.join(M, 'ut/film.sock'), FILM_PORT:PORT, FILM_VARV:300, FILM_PROV:path.join(M, 'homey.js'), FILM_ADRESS:'https://prov.example.ts.net:8443/film', FILM_MINNE:path.join(M, 'minne'), FILM_PROV_PUSH:process.env.FILM_PROV_PUSH || `http://127.0.0.1:${HPORT + 2}/push`, FILM_TIMME:0, FILM_PAUS:600, FILM_PROV_TMDB:`http://127.0.0.1:${HPORT + 2}/3/`, ...(KVAR ? { FILM_URSPRUNG:process.env.FILM_URSPRUNG } : {}) };
+const env = { ...process.env, FILM_IN:path.join(M, 'in'), FILM_UT:path.join(M, 'ut'), FILM_SOCKET:path.join(M, 'ut/film.sock'), FILM_PORT:PORT, FILM_VARV:300, FILM_PROV:path.join(M, 'homey.js'), FILM_ADRESS:'https://prov.example.ts.net:8443/film', FILM_MINNE:path.join(M, 'minne'), FILM_PROV_PUSH:process.env.FILM_PROV_PUSH || `http://127.0.0.1:${HPORT + 2}/push`, FILM_TIMME:0, FILM_PAUS:600, FILM_PROV_TMDB:`http://127.0.0.1:${HPORT + 2}/3/`, FILM_PROV_MOTN:`http://127.0.0.1:${HPORT + 2}/v4/`, ...(KVAR ? { FILM_URSPRUNG:process.env.FILM_URSPRUNG } : {}) };
 const startaDel = (f) => spawn(process.execPath, [path.join(__dirname, f + '.js')], { env, stdio:'inherit' }), barn = ['gast', 'rele', 'brygga'].map(startaDel);
 const slut = (k) => { barn.forEach((b) => b.kill()); fs.rmSync(M, { recursive:true, force:true }); process.exit(k); };
 process.on('SIGTERM', () => slut(0)); process.on('SIGINT', () => slut(0));
@@ -76,6 +84,13 @@ if (!KVAR) (async () => {
   prov('raderna kom till Homey och de andras är orörda', h['m13.gg'][0] === 9 && h['sm14.gg'][0] === 1 && h['m603.aa'][0] === 8 && h['sm9.aa'][0] === 1 && h['m1.0'][0] === 3);
   prov('adressen kom till Homey', las('film_adress_v1') === 'https://prov.example.ts.net:8443/film');
   prov('film_app_v1 är orörd', las('film_app_v1').lista.v[0] === 'm1');
+  /* Nytt på tjänsterna. */
+  const nytt = las('film_nytt_v1') || {};
+  prov('nytt: titlarna slås ihop per tjänst, mest kända först, utan hyrfilm och okända tjänster', JSON.stringify((nytt.n || []).map((x) => [x[0], x[2], x[3]])) === JSON.stringify([['t74', 'hbo', 4], ['t71', 'tv4', 0], ['m70', 'netflix,svt', 0]]));
+  prov('det som försvinner snart har en dag framåt', JSON.stringify((nytt.b || []).map((x) => [x[0], x[2]])) === '[["m75","netflix"]]' && nytt.b[0][1] > nu + 4 * 86400);
+  prov('bara fyra frågor, och inga fler samma dag', MOTN.fragor.length === 4 && MOTN.fragor.every((f) => /country=se/.test(f) && /svtplay\.free/.test(decodeURIComponent(f))));
+  const utanNytt = await synk(KOD, {}), medNytt = await synk(KOD, {}, { kropp:JSON.stringify({ rader:{}, nytt:0 }) }), harNytt = await synk(KOD, {}, { kropp:JSON.stringify({ rader:{}, nytt:nytt.t }) });
+  prov('den inbjudna får det när hen inte redan har det', !utanNytt.nytt && JSON.parse(medNytt.nytt).t === nytt.t && !harNytt.nytt);
   /* Tips. */
   r = await synk(KOD, { 'rm40.gg':[[['aa', nu, 'Den här!']], nu], 'bm30.gg':[nu, nu], 'rm41.aa':[[['gg', nu, 'x']], nu], 'rm42.gg':[[['aa', nu, 'x'.repeat(141)]], nu], 'rm43.gg':[[['<b>', nu, 'x']], nu], 'rm44.gg':[Array(21).fill(['aa', nu, '']), nu], 'rm45.gg':[[['aa', nu + 9e6, 'x', 'skräp']], nu], 'bm46.gg':['x', nu] });
   prov('tips till en själv syns, men inte vilka fler som fick det', JSON.stringify(r.rader['rm30.aa'][0]) === '[["gg",5,"Se den"]]');
