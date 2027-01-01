@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.17.1';
+const FILM_VERSION = 'v1.18.0';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -1512,6 +1512,13 @@ function varforText(x, smak, typ) {
 }
 /* Filtret ändrades: förslagen som visas passar kanske inte längre. */
 function slGlom() { slTur++; Object.assign(SLUMP, { laddar:false, fel:null, fram:null }); }
+/* Slumpa och Svajpa börjar på det man står på på startsidan, filmer eller serier (v1.18.0). Byter man i filtret gäller
+   det tills man kommer från startsidan igen. */
+let slFoljd = '';
+function slFolj() {
+  if (SENAST !== '' && slFoljd === TYP) return;
+  slFoljd = TYP; if (SLUMP.typ !== TYP) { SLUMP.typ = TYP; slGlom(); }
+}
 function visaSlumpFilter() {
   ++tur; topp('Filter', true);
   const film = SLUMP.typ === 'movie', kalla = (v, namn) => '<button class="chip" data-slkalla="' + v + '" aria-pressed="' + (slKalla() === v) + '">' + namn + '</button>';
@@ -2448,6 +2455,7 @@ function visa_() {
   if (hemma) ovrig.innerHTML = '';
   if (m && !DEMO && !val('nyckel') && !cred() && !GAST) { visaUtanApp(m[1] === 'serie' ? 'tv' : 'movie', +m[2]); kalla(); ritaInstall(); return; }
   if (!hemma && !DEMO && !val('nyckel') && h !== '#tjanster' && h !== '#installningar') { location.replace('#'); return; }
+  if (h === '#slumpa' || h === '#svajpa') slFolj();
   if (m) { visaTitel(m[1] === 'serie' ? 'tv' : 'movie', +m[2]); hamtaBetyg(3e4); }
   else if (h === '#installningar') { if (TVLAGE) tvInstallningar(); else visaInstallningar(); }
   else if (ater && ater.dom) { aterstall(ater); hamtaBetyg(3e4); }
