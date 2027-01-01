@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.11.0';
+const FILM_VERSION = 'v1.12.0';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -60,6 +60,11 @@ const IK = {
   kryss:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>',
   ut:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 17 7M9 7h8v8"/></svg>',
   spela:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5Z"/></svg>',
+  person:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.500 20c.8-4 3.800-6 7.500-6s6.700 2 7.500 6"/></svg>',
+  lank:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.700 0l3.100-3.100a4 4 0 0 0-5.700-5.700L12 6.300M14 10a4 4 0 0 0-5.700 0l-3.100 3.100a4 4 0 0 0 5.700 5.700L12 17.700"/></svg>',
+  tema:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>',
+  hamta:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/></svg>',
+  nyckel:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15.500" r="4"/><path d="m11 12.500 8-8M16 7.500l2.500 2.500"/></svg>',
   nej:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>',
 };
 
@@ -374,20 +379,21 @@ function ritaBjud() {
   const e = $('bjudkort'); if (!e) return;
   /* Rita inte om medan någon skriver ett namn. */
   if (e.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
-  if (DEMO || !cred() || !AGARE) { e.innerHTML = ''; return; }
+  if (DEMO || !cred() || !AGARE) { insSatt('bjudkort', '', ''); return; }
   if (!INBJLAST) {
-    e.innerHTML = '<div class="kort"><h3>Personer och länkar</h3><p role="status">' + (synkPagar || SPARLAGE !== 'fel' ? 'Hämtar från Homey…</p>' : 'Homey svarar inte just nu.</p><button class="knapp" data-gor="synkaom">Försök igen</button>') + '</div>';
+    const vantar = synkPagar || SPARLAGE !== 'fel';
+    insSatt('bjudkort', vantar ? 'Hämtar från Homey…' : 'Homey svarar inte just nu', '<p role="status">' + (vantar ? 'Hämtar från Homey…</p>' : 'Homey svarar inte just nu.</p><div class="knappar"><button class="knapp" data-gor="synkaom">Försök igen</button></div>'));
     return;
   }
-  if (!BJUDADRESS) { e.innerHTML = ''; return; }
+  if (!BJUDADRESS) { insSatt('bjudkort', '', ''); return; }
   const l = [...personer(), ...(INBJ[TVID] ? [{ id:TVID, namn:'Tv' }] : [])], agare = INBJ.agare && INBJ.agare[0];
-  e.innerHTML = '<div class="kort"><h3>Personer och länkar</h3><p>Bara du kan byta person. Alla andra öppnar sin egen länk, och då låses deras telefon till dem. Länken fungerar även för någon som inte bor här, och ger inte tillgång till något annat i hemmet.</p>'
+  insSatt('bjudkort', l.length ? ochLista(l.map((p) => p.namn)) : 'Bjud in någon', '<p>Bara du kan byta person. Alla andra öppnar sin egen länk, och då låses deras telefon till dem. Länken fungerar även för någon som inte bor här, och ger inte tillgång till något annat i hemmet.</p>'
     + (l.length ? '<ul class="betygen">' + l.map((p) => { const x = INBJ[p.id], pa = x && x[2], fraga = bjudFraga === p.id, du = p.id === agare;
       const tv = p.id === TVID, knapp = tv ? '' : pa ? '<button class="knapp pri" data-bjudskicka="' + esc(p.id) + '">Skicka länk</button>' : '<button class="knapp" data-bjudny="' + esc(p.id) + '">Skapa länk</button>';
       return betygPerson(p.id, (tv ? (fraga ? 'Koppla från tv:n?' : pa ? 'Kopplad' : 'Frånkopplad. Skanna koden på tv:n för att koppla den igen.') : fraga ? 'Stänga av länken? Betygen ligger kvar.' : du ? 'Du. Länken är till dina andra enheter' : pa ? 'Har en egen länk' : x ? 'Länken är avstängd' : 'Har ingen länk än') + '</small>'
           + (pa && !fraga ? '<button class="lank" data-bjudfraga="' + esc(p.id) + '" aria-label="Stäng av länken till ' + esc(p.namn) + '">' + (tv ? 'Koppla från' : 'Stäng av') + '</button>' : '') + '<small>', fraga ? '' : knapp)
         + (fraga ? '<li class="valj"><div class="knappar"><button class="knapp pri" data-bjudav="' + esc(p.id) + '">' + (tv ? 'Ja, koppla från' : 'Ja, stäng av') + '</button><button class="knapp" data-gor="bjudavbryt">Avbryt</button></div></li>' : ''); }).join('') + '</ul>' : '')
-    + '<form class="nyperson" data-bjud="1"><label for="f-bjud">' + 'Lägg till en person' + '</label><div><input class="t" id="f-bjud" maxlength="20" autocomplete="off" enterkeyhint="done"><button class="knapp">Skapa länk</button></div><p class="fel" role="alert" hidden></p></form></div>';
+    + '<form class="nyperson" data-bjud="1"><label for="f-bjud">' + 'Lägg till en person' + '</label><div><input class="t" id="f-bjud" maxlength="20" autocomplete="off" enterkeyhint="done"><button class="knapp">Skapa länk</button></div><p class="fel" role="alert" hidden></p></form>');
 }
 async function sha256(t) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, '0')).join(''); }
 /* Sparar i Homey. Går det inte gäller inget, och då ska det inte heller se ut så. */
@@ -409,7 +415,7 @@ async function bjudIn(form) {
   if (!id) { id = Math.random().toString(36).slice(2, 8).padEnd(6, '0'); andraSedda((l, nu) => { l['p.' + id] = [namn, nu]; }); }
   const ok = await nyLank(id); kn.disabled = false;
   if (!ok) { if (!finns) andraSedda((l, nu) => { l['p.' + id] = ['', nu + 1]; }); visa('Homey svarar inte. Försök igen om en stund.'); return; }
-  inp.blur(); ritaBjud(); if ($('vemkort')) $('vemkort').innerHTML = vemKort(); toast('Länken till ' + namn + ' är klar att skicka');
+  inp.blur(); ritaBjud(); ritaVemkort(); toast('Länken till ' + namn + ' är klar att skicka');
 }
 async function bjudAndra(b, f, klart) {
   b.disabled = true; const ok = await f(); bjudFraga = ''; ritaBjud(); toast(ok ? klart : 'Homey svarar inte. Försök igen om en stund.');
@@ -1007,7 +1013,7 @@ function topp(titel, bak) {
   $('sokruta').hidden = !paSok(); $('topp').classList.toggle('sokning', paSok());
 }
 function felruta(e, igen) {
-  if (e && e.kod === 'nyckel') return '<div class="tom"><b>Nyckeln fungerar inte</b>TMDB godkände inte nyckeln som är sparad.<div class="knappar"><a class="knapp pri" href="#installningar">Byt nyckel</a></div></div>';
+  if (e && e.kod === 'nyckel') return '<div class="tom"><b>Nyckeln fungerar inte</b>TMDB godkände inte nyckeln som är sparad.<div class="knappar"><a class="knapp pri" href="#installningar" data-ins="nyckel">Byt nyckel</a></div></div>';
   return '<div class="tom"><b>Det gick inte att hämta</b>' + esc((e && e.message) || 'Okänt fel') + (igen ? '<div class="knappar"><button class="knapp" data-gor="igen">Försök igen</button></div>' : '') + '</div>';
 }
 
@@ -1836,7 +1842,7 @@ function visaFilter() {
 const BMIN = 5, BMAX = 9.5;
 function betygGrupp() {
   return '<fieldset class="fgrupp"><legend>' + (harImdb() ? 'Lägsta betyg på IMDb' : 'Lägsta betyg') + '</legend>'
-    + (harImdb() ? '' : '<p>Betygen kommer från TMDB. <a class="lank" style="min-height:0;font-size:inherit" href="#installningar">Lägg in en nyckel för IMDb</a></p>')
+    + (harImdb() ? '' : '<p>Betygen kommer från TMDB. <a class="lank" style="min-height:0;font-size:inherit" href="#installningar" data-ins="imdbnyckel">Lägg in en nyckel för IMDb</a></p>')
     + '<output class="btal" id="btal" for="breg"></output><div class="breg"><button class="rund" data-steg="-1" aria-label="Sänk gränsen">' + IK.nej + '</button>'
     + '<input type="range" id="breg" min="' + BMIN + '" max="' + BMAX + '" step="0.1" value="' + (filterNu().betyg || BMIN) + '" aria-label="Lägsta betyg">'
     + '<button class="rund" data-steg="1" aria-label="Höj gränsen">' + IK.plus + '</button></div>'
@@ -1988,6 +1994,11 @@ function vemKort() {
   return (id && !kanValja() ? '<h3>Ditt namn</h3><p>De andra ser det vid dina betyg.</p>' : vemVal() + utanNamn()) + (id ? '<form class="nyperson" data-person="byt"><label for="f-namn">Ändra namnet ' + esc(namnPa(id)) + '</label><div><input class="t" id="f-namn" maxlength="20" autocomplete="off" value="' + esc(namnPa(id)) + '"><button class="knapp">Spara</button></div><p class="fel" role="alert" hidden></p></form>'
     + (!kanValja() || id === AGARE || antalAv(id) || listan().length ? '' : '<button class="lank" data-gor="bortperson">Ta bort ' + esc(namnPa(id)) + '</button>') : '');
 }
+/* Avsnittet om en själv på sidan Inställningar. Rubriken står på raden. */
+function ritaVemkort() {
+  const id = jagId(), h = vemKort();
+  insSatt('vemkort', id ? namnPa(id) : kanValja() ? 'Ingen är vald' : '', h.replace(/^<h3>.*?<\/h3>/, ''), (/^<h3>(.*?)<\/h3>/.exec(h) || [])[1]);
+}
 function sparaPerson(form) {
   const inp = form.querySelector('input'), namn = inp.value.trim().replace(/\s+/g, ' '), fel = form.querySelector('.fel'), byt = form.dataset.person === 'byt', jag = jagId();
   const visa = (t) => { fel.textContent = t; fel.hidden = false; inp.focus(); };
@@ -2031,7 +2042,7 @@ function ritaVem() {
     $('mittbetyg').innerHTML = betygRad(titelInfo.k); ritaSkala();
     const e = pa && $('mittbetyg').querySelector(pa); if (e) e.focus({ preventScroll:true });
   }
-  if ($('vemkort')) $('vemkort').innerHTML = vemKort();
+  ritaVemkort();
   for (const e of document.querySelectorAll('.svc')) e.querySelector('.svv').innerHTML = svVem(e.dataset.k);
   if (!hem.hidden) rensaHero();
   if (UTBUD && document.querySelector('#tjval .lista')) ritaTjval();
@@ -2140,7 +2151,7 @@ function varFinns(e, titel, pris, om) {
   const rad = (l, not) => l.map((x) => valrad(x, pris, titel, e, not, om)).join('');
   const kort = (rubrik, farg, rader, text) => '<div class="lista"><h3 class="lage ' + farg + '">' + rubrik + '</h3>' + (text ? '<p class="lagetext">' + text + '</p>' : '') + rader + '</div>';
   const butiker = () => kort(e.hyr.length ? 'Går att hyra' : 'Går att köpa', 'hyr', rad(butik)), andra = () => kort('Ingår i tjänster ' + (jagId() && !TVLAGE ? 'du' : 'ni') + ' inte har', '', rad(e.andra));
-  const prisnot = butik.length && !DEMO && !val('prisnyckel') ? '<p class="fler">Priset står hos tjänsten. <a class="lank" href="#installningar">Visa priser här</a></p>' : '';
+  const prisnot = butik.length && !DEMO && !val('prisnyckel') ? '<p class="fler">Priset står hos tjänsten. <a class="lank" href="#installningar" data-ins="prisnyckel">Visa priser här</a></p>' : '';
   if (e.mina.length || e.gratis.length) {
     const fler = (butik.length ? butiker() : '') + (e.andra.length ? andra() : '');
     return kort(e.mina.length ? 'Ingår i ' + dina() + ' tjänster' : 'Gratis att se', 'ingar', rad(e.mina) + rad(e.gratis, e.mina.length ? 'Gratis' : ''))
@@ -2236,29 +2247,41 @@ function visaStart() {
 /* Knappen till sidan Tjänster, med det man har valt. */
 function tjanstKnapp() {
   const m = mina(), namn = m.map((k) => tjNamn(k)).filter((x) => x !== 'Tjänst');
-  return '<button class="slrad" data-gor="tjanster">' + IK.rutor + '<span><b>Tjänster</b><small>' + (!m.length ? 'Välj vilka ' + (jagId() ? 'du' : 'ni') + ' har' : !namn.length ? m.length + ' valda' : esc(namn.length > 3 ? namn.slice(0, 2).join(', ') + ' och ' + (m.length - 2) + ' till' : ochLista(namn))) + '</small></span>' + IK.fram + '</button>';
+  return '<button class="insrad" data-gor="tjanster">' + IK.rutor + '<span><b>Tjänster</b><small>' + (!m.length ? 'Välj vilka ' + (jagId() ? 'du' : 'ni') + ' har' : !namn.length ? m.length + ' valda' : esc(namn.length > 3 ? namn.slice(0, 2).join(', ') + ' och ' + (m.length - 2) + ' till' : ochLista(namn))) + '</small></span>' + IK.fram + '</button>';
+}
+/* Sidan Inställningar är en lista med avsnitt som fälls ut. Varje rad visar vad som gäller nu.
+   insSatt fyller ett avsnitt, och döljer det när det inte finns något att visa. */
+let insMal = '';   // fältet en länk ska fram till, t.ex. 'imdbnyckel'
+const insDel = (id, ik, titel, liten, inne) => '<details class="ins" id="s-' + id + '"><summary class="insrad">' + ik + '<span><b>' + titel + '</b><small>' + (liten || '') + '</small></span>' + IK.ned + '</summary><div class="insin" id="' + id + '">' + (inne || '') + '</div></details>';
+function insSatt(id, liten, html, titel) {
+  const e = $(id), d = e && e.closest('details'); if (!d) return;
+  d.hidden = !html; e.innerHTML = html; d.querySelector('small').textContent = liten; if (titel) d.querySelector('b').textContent = titel;
 }
 function visaInstallningar() {
   ++tur; topp('Inställningar', true);
-  const g = gast(), harNyckel = DEMO || val('nyckel');
-  ovrig.innerHTML = (harNyckel ? '<div class="kortrad" id="tjknapp">' + tjanstKnapp() + '</div>' : '') + '<div id="aviskort"></div><div class="kort" id="vemkort">' + vemKort() + '</div>' + temaKort() + (g ? '' : '<div id="bjudkort"></div><div id="nycklar"></div>') + '<div id="installkort"></div>';
+  const g = gast(), harNyckel = DEMO || val('nyckel'), mal = insMal || (harNyckel || g ? '' : 'nyckel'), oppna = [...ovrig.querySelectorAll('details.ins[open]')].map((d) => d.id); insMal = '';
+  ovrig.innerHTML = '<div class="kort inst">' + (harNyckel ? '<div id="tjknapp">' + tjanstKnapp() + '</div>' : '') + insDel('vemkort', IK.person, 'Vem är du?') + insDel('bjudkort', IK.lank, 'Personer och länkar') + insDel('aviskort', IK.klocka, 'Aviseringar')
+    + insDel('temakort', IK.tema, 'Utseende', temaNamn(), temaInne()) + insDel('installkort', IK.hamta, 'Installera som app') + (g ? '' : DEMO ? insDel('demokort', IK.spela, 'Demo', 'Titlarna är påhittade', '<p>Koppla till filmdatabasen för att se vad som finns på riktigt.</p><div class="knappar"><button class="knapp pri" data-gor="demoslut">Avsluta demon</button></div>')
+      : insDel('nycklar', IK.nyckel, 'Avancerat', val('nyckel') ? 'Nycklar för titlar, priser och betyg' : 'Nyckel till filmdatabasen saknas', nyckelInne())) + '</div>';
   if (AGARE && !INBJLAST) hamtaBetyg();
-  ritaInstall(); ritaBjud(); ritaAvis(); if (forstaSynk) avisKolla();
+  ritaVemkort(); ritaInstall(); ritaBjud(); ritaAvis(); if (forstaSynk) avisKolla();
   if (harNyckel && !UTBUD) utbud().then(() => { if ($('tjknapp')) $('tjknapp').innerHTML = tjanstKnapp(); }, () => {});
-  if (!g) $('nycklar').innerHTML = DEMO ? '<div class="kort"><h3>Demo</h3><p>Titlarna är påhittade. Koppla till filmdatabasen för att se vad som finns på riktigt.</p><div class="knappar"><button class="knapp pri" data-gor="demoslut">Avsluta demon</button></div></div>'
-    : '<div class="kort"><h3>Priser och direktlänkar</h3><p>Valfritt. Med en gratis nyckel från <a class="lank" style="min-height:0" target="_blank" rel="noopener" href="https://developers.movieofthenight.com">Movie of the Night</a> visas priset för att hyra och köpa, och knapparna öppnar rätt titel direkt. Det gäller bland annat Apple TV, Prime Video, Netflix, Disney+, HBO Max och SkyShowtime.</p>'
-      + nyckelForm('prisnyckel', val('prisnyckel') ? 'Byt nyckel (en är sparad)' : 'Prisnyckel') + '</div></form></div>'
-      + '<div class="kort"><h3>IMDb-betyg</h3><p>' + (val('imdbnyckel') ? 'Kopplat. Betygen kommer från IMDb via OMDb.' : 'Valfritt. Med en gratis nyckel från OMDb visas och filtreras filmerna efter IMDb:s betyg i stället för TMDB:s.') + '</p>'
-      + (val('imdbnyckel') ? '' : '<ol><li>Öppna <a class="lank" style="min-height:0" target="_blank" rel="noopener" href="https://www.omdbapi.com/apikey.aspx">OMDb:s sida för nycklar</a>, välj FREE och fyll i din e-post.</li><li>Öppna mejlet från OMDb och tryck på länken som aktiverar nyckeln.</li><li>Kopiera nyckeln ur mejlet och klistra in den här.</li></ol>')
-      + nyckelForm('imdbnyckel', val('imdbnyckel') ? 'Byt nyckel' : 'Nyckel från OMDb') + '</div></form></div>'
-      + '<div class="kort"><h3>Filmdatabasen TMDB</h3><p>' + (val('nyckel') ? 'Kopplad.' : 'Inte kopplad.') + '</p>' + (val('nyckel') ? '' : NYCKELSTEG) + nyckelForm('nyckel', val('nyckel') ? 'Byt nyckel' : 'Nyckel från TMDB') + '</div></form>' + DELAS + '</div>';
+  for (const id of oppna.concat(mal ? ['s-nycklar', 's-in-' + mal] : [])) if ($(id)) $(id).open = true;
+  if (mal && $('s-in-' + mal)) requestAnimationFrame(() => { if ($('s-in-' + mal)) $('s-in-' + mal).scrollIntoView({ block:'start' }); });
+}
+/* Under Avancerat: nycklarna till de tre källorna. */
+function nyckelInne() {
+  const extern = (u, t) => '<a class="lank" style="min-height:0" target="_blank" rel="noopener" href="' + u + '">' + t + '</a>', del = (id, titel, kopplad, inne) => insDel('in-' + id, '', titel, val(id) ? kopplad : id === 'nyckel' ? 'Inte kopplad' : 'Valfritt, ingen nyckel', inne + nyckelForm(id, val(id) ? 'Byt nyckel' : id === 'nyckel' ? 'Nyckel från TMDB' : id === 'imdbnyckel' ? 'Nyckel från OMDb' : 'Prisnyckel') + '</div></form>');
+  return del('prisnyckel', 'Priser och direktlänkar', 'Kopplat', '<p>Med en gratis nyckel från ' + extern('https://developers.movieofthenight.com', 'Movie of the Night') + ' visas priset för att hyra och köpa, och knapparna öppnar rätt titel direkt. Det gäller bland annat Apple TV, Prime Video, Netflix, Disney+, HBO Max och SkyShowtime.</p>')
+    + del('imdbnyckel', 'IMDb-betyg', 'Kopplat via OMDb', val('imdbnyckel') ? '' : '<p>Med en gratis nyckel från OMDb visas och filtreras filmerna efter IMDb:s betyg i stället för TMDB:s.</p><ol><li>Öppna ' + extern('https://www.omdbapi.com/apikey.aspx', 'OMDb:s sida för nycklar') + ', välj FREE och fyll i din e-post.</li><li>Öppna mejlet från OMDb och tryck på länken som aktiverar nyckeln.</li><li>Kopiera nyckeln ur mejlet och klistra in den här.</li></ol>')
+    + del('nyckel', 'Filmdatabasen TMDB', 'Kopplad', val('nyckel') ? '' : NYCKELSTEG) + DELAS;
 }
 async function visaTjanster() {
   const jag = ++tur; topp('Tjänster', true);
   ovrig.innerHTML = '<div id="tjval"></div>';
   if (!DEMO && !val('nyckel')) { location.replace('#installningar'); return; }
   $('tjval').innerHTML = '<div class="kort"><p>Hämtar tjänsterna…</p></div>';
-  try { await utbud(); } catch (e) { if (jag === tur) $('tjval').innerHTML = e.kod === 'nyckel' ? '<div class="kort"><p class="fel" style="margin:0">TMDB godkände inte nyckeln som är sparad.</p>' + (gast() || TVLAGE ? '' : '<div class="knappar"><a class="knapp pri" href="#installningar">Byt nyckel</a></div>') + '</div>' : felruta(e, true); return; }
+  try { await utbud(); } catch (e) { if (jag === tur) $('tjval').innerHTML = e.kod === 'nyckel' ? '<div class="kort"><p class="fel" style="margin:0">TMDB godkände inte nyckeln som är sparad.</p>' + (gast() || TVLAGE ? '' : '<div class="knappar"><a class="knapp pri" href="#installningar" data-ins="nyckel">Byt nyckel</a></div>') + '</div>' : felruta(e, true); return; }
   if (jag === tur) ritaTjval();
 }
 function ritaTjval() {
@@ -2332,14 +2355,15 @@ function kalla() {
 /* ===================== Utseende =====================
    Valet gäller bara den här enheten. temaSatt() ligger i index.html, så att
    sidan har rätt färger redan vid första målningen. */
-function temaKort() {
-  const v = lsGet('film_tema', ''), kn = (k, t) => '<button data-utseende="' + k + '" aria-pressed="' + (v === (k === 'auto' ? '' : k)) + '">' + t + '</button>';
-  if (TVLAGE) return '<div class="kort"><h3>Utseende</h3><div class="seg" role="group" aria-label="Utseende">' + kn('dark', 'Mörkt').replace(v ? '' : 'aria-pressed="false"', v ? '' : 'aria-pressed="true"') + kn('light', 'Ljust') + '</div></div>';
-  return '<div class="kort"><h3>Utseende</h3><p>Auto följer telefonen, eller Dashboard när appen öppnas därifrån.</p><div class="seg" role="group" aria-label="Utseende">' + kn('auto', 'Auto') + kn('light', 'Ljust') + kn('dark', 'Mörkt') + '</div></div>';
-}
+const temaKn = (k, t, pa) => '<button data-utseende="' + k + '" aria-pressed="' + pa + '">' + t + '</button>', temaVal = () => lsGet('film_tema', '') || 'auto';
+const temaNamn = () => ({ light:'Ljust', dark:'Mörkt' }[temaVal()] || 'Auto');
+const temaInne = () => '<p>Auto följer telefonen, eller Dashboard när appen öppnas därifrån.</p><div class="seg" role="group" aria-label="Utseende">' + [['auto', 'Auto'], ['light', 'Ljust'], ['dark', 'Mörkt']].map((x) => temaKn(x[0], x[1], temaVal() === x[0])).join('') + '</div>';
+/* Tv:n har ett eget kort (tv/tv.js). Där är mörkt det vanliga. */
+const temaKort = () => '<div class="kort"><h3>Utseende</h3><div class="seg" role="group" aria-label="Utseende">' + temaKn('dark', 'Mörkt', temaVal() !== 'light') + temaKn('light', 'Ljust', temaVal() === 'light') + '</div></div>';
 function valjTema(k) {
   lsSet('film_tema', k === 'auto' ? '' : k); temaSatt();
   for (const b of document.querySelectorAll('[data-utseende]')) b.setAttribute('aria-pressed', b.dataset.utseende === k);
+  const l = document.querySelector('#s-temakort small'); if (l) l.textContent = temaNamn();
 }
 try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => temaSatt()); } catch (e) {}
 
@@ -2438,13 +2462,13 @@ function avisFraga() {
 }
 const stangAvis = () => { const d = $('avisark'); if (d && d.open) d.close(); };
 function ritaAvis() {
-  const e = $('aviskort'); if (!e) return; if (!avisPlats()) { e.innerHTML = ''; return; }
+  const e = $('aviskort'); if (!e) return; if (!avisPlats()) { insSatt('aviskort', '', ''); return; }
   const nekad = avisKan() && Notification.permission === 'denied', pa = !!AVIS.pa && !nekad, kn = (k, t, pri) => '<div class="knappar"><button class="knapp' + (pri ? ' pri' : '') + '" data-gor="' + k + '"' + (avisJobb ? ' disabled' : '') + '>' + t + '</button></div>';
-  e.innerHTML = '<div class="kort"><h3>Aviseringar</h3><p>' + (!avisKan() ? (TELEFON_IOS && !iFonster() ? 'På iPhone fungerar de när appen ligger på hemskärmen. Tryck på Dela, välj Lägg till på hemskärmen och öppna appen därifrån.' : 'Den här webbläsaren kan inte ta emot aviseringar.') + '</p>'
+  insSatt('aviskort', !avisKan() ? 'Går inte att slå på här' : nekad ? 'Blockerade i webbläsaren' : pa ? 'På' : 'Av', '<p>' + (!avisKan() ? (TELEFON_IOS && !iFonster() ? 'På iPhone fungerar de när appen ligger på hemskärmen. Tryck på Dela, välj Lägg till på hemskärmen och öppna appen därifrån.' : 'Den här webbläsaren kan inte ta emot aviseringar.') + '</p>'
     : nekad ? 'De är blockerade i webbläsaren. Tryck på ikonen till vänster om adressen, eller håll ner appens ikon och välj appinfo, och tillåt aviseringar. Öppna sedan appen igen.</p>'
     : pa ? 'På för den här enheten. Du får veta när någon tipsar dig, och när något du har sparat kommer till en av dina tjänster.</p>' + kn('avisav', 'Stäng av')
     : 'Få veta när någon tipsar dig, och när något du har sparat kommer till en av dina tjänster. Gäller bara den här enheten.</p>' + kn('avispa', 'Slå på', 1))
-    + (avisFel ? '<p class="fel" role="alert">' + esc(avisFel) + '</p>' : '') + '</div>';
+    + (avisFel ? '<p class="fel" role="alert">' + esc(avisFel) + '</p>' : ''));
 }
 /* Ett tryck på en avisering när appen redan är öppen. */
 if ('serviceWorker' in navigator && !TVLAGE && isSecureContext) { if (!GAMMAL) avisReg().catch(() => {}); navigator.serviceWorker.addEventListener('message', (e) => {
@@ -2463,13 +2487,13 @@ function ritaInstall() {
   if (flytta) $('installrad').firstElementChild.lastChild.textContent = 'Film & Serier finns nu som egen app';
   const k = $('installkort'); if (!k) return;
   /* Väggplattan ska inte ha någon egen app. Körs Film & Serier redan för sig finns inget att visa. */
-  if (Q.get('vagg') === '1' || (iFonster() && !FRAN)) { k.innerHTML = ''; return; }
-  if (flytta) { k.innerHTML = '<div class="kort"><h3>Ny egen app</h3><p>Film &amp; Serier har fått en egen adress. Installera den därifrån, så skiljs den och dess aviseringar från Dashboard. Dina betyg och listor följer med. Den här fungerar också som förut.</p><div class="knappar"><button class="knapp pri" data-gor="installera">Öppna den nya</button><button class="knapp" data-gor="kopiera">Kopiera adressen</button></div></div>'; return; }
-  k.innerHTML = '<div class="kort"><h3>Installera som app</h3>' + (kan
+  if (Q.get('vagg') === '1' || (iFonster() && !FRAN)) { insSatt('installkort', '', ''); return; }
+  if (flytta) { insSatt('installkort', 'Skild från Dashboard', '<p>Film &amp; Serier har fått en egen adress. Installera den därifrån, så skiljs den och dess aviseringar från Dashboard. Dina betyg och listor följer med. Den här fungerar också som förut.</p><div class="knappar"><button class="knapp pri" data-gor="installera">Öppna den nya</button><button class="knapp" data-gor="kopiera">Kopiera adressen</button></div>', 'Ny egen app'); return; }
+  insSatt('installkort', 'Egen ikon på hemskärmen', kan
     ? '<p>Då får ' + esc(APPNAMN) + ' en egen ikon på hemskärmen.</p><div class="knappar"><button class="knapp pri" data-gor="installera">Installera</button></div>'
     : iFonster()
       ? '<p>Det går inte inifrån Dashboard. Kopiera adressen, öppna den i Chrome och tryck på Installera där.</p><div class="knappar"><button class="knapp pri" data-gor="kopiera">Kopiera adressen</button></div>'
-      : '<p>Knappen kommer när webbläsaren är redo. Syns den inte: öppna menyn i Chrome och välj Lägg till på startskärmen. På iPhone: tryck på Dela och välj Lägg till på hemskärmen.</p>') + '</div>';
+      : '<p>Knappen kommer när webbläsaren är redo. Syns den inte: öppna menyn i Chrome och välj Lägg till på startskärmen. På iPhone: tryck på Dela och välj Lägg till på hemskärmen.</p>');
 }
 function installera() {
   if (GAMMAL) { location.href = ADRESS; return; }
@@ -2491,7 +2515,7 @@ const tillDashboard = () => { location.href = new URL('../dashboard/', ADRESS).h
 
 let tryckt = null; document.addEventListener('pointerdown', (e) => { tryckt = e.target; }, true);
 document.addEventListener('click', (ev) => {
-  const lank = ev.target.closest('a[href^="#"]'); if (lank) { if (lank.getAttribute('href') !== location.hash) stegIn++; return; }
+  const lank = ev.target.closest('a[href^="#"]'); if (lank) { insMal = lank.dataset.ins || ''; if (lank.getAttribute('href') !== location.hash) stegIn++; return; }
   /* Utanför rutan. Ett drag på skalan som slutar där utanför räknas inte. */
   if (ev.target.id === 'tipsark' || ev.target.id === 'settark') { if (tryckt === ev.target) ev.target.close(); return; }
   const b = ev.target.closest('button'); if (!b) return;
