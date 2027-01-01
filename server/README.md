@@ -18,6 +18,9 @@ Pages) skickar och hämtar betyg via minidatorn i Gottskär, som lägger dem i H
   (`n<enhet>.<person>`) och får bara peka på webbläsarnas egna pushtjänster, se `PUSH` i
   `rader.js`. Den privata nyckeln och det redan skickade ligger i `minne/`, som bara bryggan ser.
   Tas mappen bort får alla enheter en ny nyckel nästa gång appen öppnas.
+- `nytt.js` hämtar en gång om dagen vad som är nytt på tjänsterna och vad som snart försvinner från Movie of
+  the Night, med nyckeln från appens Inställningar, och lägger det i Homey som `film_nytt_v1`. Den använder ett par
+  hundra av månadens 1 000 frågor och slutar vid 90 %, så att priserna i appen räcker.
 - `tjanster.js` har samma tjänster som `TJANSTER` i `film.js`. Ändras den ena ändras båda.
 - Inga koder, nycklar eller adresser får ligga i det här repot.
 

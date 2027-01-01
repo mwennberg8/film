@@ -22,6 +22,11 @@ avsnitt i `film.js` och tar sina förslag från `slumpaFram`.
 (`baraDold`, `uppfyller`). Sök, Sparade och Sedda visar allt. Crunchyroll är dold från början (`DOLDSTD`). Personens ändringar ligger i
 samma rad som tjänsterna (`d:<k>` dold, `v:<k>` visas), så läs tjänsterna med `mina()` och skriv med `radMina()`.
 
+**Personer, filmserier och nytt i veckan** (sedan v1.21.0): `#person/<id>` och `#samling/<id>` (eller `marvel`, som är ett nyckelord hos TMDB).
+Raderna Nytt i veckan, Försvinner snart och Filmserier är `EGNARADER`. De två första kommer från Movie of the Night: minidatorn
+hämtar dem en gång om dagen (`server/nytt.js`) till Homey-variabeln `film_nytt_v1`, för TMDB vet inte när något kom till en tjänst.
+Nya sidor som öppnas från varandra ska in i `DJUPA` och `LISTOR`, så att bakåt hittar tillbaka till samma plats.
+
 **Aviseringar** (sedan v1.9.0): minidatorn skickar dem (`server/avis.js`), `sw.js` tar emot. Appen frågar en gång, sedan finns valet
 under Inställningar. En ny tjänst i `TJANSTER` ska också in i `server/tjanster.js`.
 På Android gäller tillåtelsen hela domänen och tas från den av våra appar som öppnades senast. Den kan därför nollställas, och då
