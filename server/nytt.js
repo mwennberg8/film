@@ -11,7 +11,7 @@
 const fs = require('fs'), path = require('path');
 const MINNE = process.env.FILM_MINNE || '/minne', FIL = path.join(MINNE, 'nytt.json');
 const TMDB = process.env.FILM_PROV_TMDB || 'https://api.themoviedb.org/3/', MOTN = process.env.FILM_PROV_MOTN || 'https://api.movieofthenight.com/v4/';
-const DYGN = 86400, BAKAT = 7, FRAMAT = 14, VARTREDJE = 3, MAXSIDOR = 12, MAXNYA = 150, MAXBORTA = 100, KVOTMAX = 0.9;
+const DYGN = 86400, BAKAT = 7, FRAMAT = 14, VARTREDJE = 3, MAXSIDOR = 12, MAXNYA = 90, MAXBORTA = 60, KVOTMAX = 0.9;
 const PAUS = Number(process.env.FILM_NYTTPAUS) || 18e5, TIMME = 5;
 /* Deras namn på tjänsten, och våra (TJANSTER). Bara det som ingår eller är gratis. */
 const KATALOG = { netflix:['netflix', 'subscription'], prime:['prime', 'subscription'], disney:['disney', 'subscription'], hbo:['hbo', 'subscription'], apple:['appletv', 'subscription'], skyshowtime:['skyshowtime', 'subscription'],
@@ -60,7 +60,8 @@ async function kand(nyckel, k) {
   catch (e) { if (e.status === 404) return 0; throw e; }
 }
 function bygg() {
-  const t = nu(), rad = (l, max, ok) => Object.entries(l).filter(([k, x]) => m.titlar[k] > 0 && ok(x)).sort((a, b) => m.titlar[b[0]] - m.titlar[a[0]]).slice(0, max).map(([k, x]) => [k, ...x]);
+  const t = nu(), plats = {};   // så många filmer och lika många serier
+  const rad = (l, max, ok) => Object.entries(l).filter(([k, x]) => m.titlar[k] > 0 && ok(x)).sort((a, b) => m.titlar[b[0]] - m.titlar[a[0]]).filter(([k]) => { const p = max + k[0]; plats[p] = (plats[p] || 0) + 1; return plats[p] <= max; }).map(([k, x]) => [k, ...x]);
   return JSON.stringify({ t:m.hamtat, n:rad(m.nya, MAXNYA, (x) => x[0] >= t - (BAKAT + 1) * DYGN), b:rad(m.borta, MAXBORTA, (x) => x[0] > t).map((x) => x.slice(0, 3)) });
 }
 async function dagens(app, dag, logga) {

@@ -228,3 +228,8 @@ html.tv[data-theme=dark]{--bg:#14090b;--kort:#29161a;--line:rgba(255,225,220,.12
 .tv #tjval #doldkort{margin-top:44px}.tv #doldkort h3{display:block;font-size:22px;margin-bottom:4px}
 .tv #tjval .doldval[aria-checked=false] .logo{opacity:1}.tv #tjval .doldval[aria-checked=false] b{color:inherit}
 .tv #tjval .doldval[aria-checked=true] .logo{opacity:.45}.tv #tjval .doldval[aria-checked=true] b{color:var(--dim)}.tv #tjval .doldval.tvf b{color:var(--bg)}
+/* Medverkande, personsidan och filmserierna */
+.tv .folkk{transition:transform .18s ease-out}.tv .folkk.tvf{outline:none;transform:scale(1.08)}
+.tv .folkk.tvf .ansikte{outline:3px solid var(--ink)}
+.tv .folkk b{font-size:14.5px}.tv .folkk small{font-size:14px}
+.tv .person{display:none}

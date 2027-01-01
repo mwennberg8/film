@@ -381,6 +381,22 @@ html:has(.ark[open]){overflow:hidden}
 .betygen .rund{margin:0 -6px 0 0;color:var(--faint)}
 .betygen .rund svg{width:18px;height:18px}
 .betygen .valj{display:block;padding:0 0 14px}
+/* Medverkande, personsidan och filmserierna */
+.folkk{flex:0 0 92px;scroll-snap-align:start;text-align:center;text-decoration:none;color:var(--ink);min-width:0;border-radius:14px}
+.ansikte{position:relative;display:flex;align-items:center;justify-content:center;width:84px;height:84px;margin:0 auto;border-radius:50%;overflow:hidden;background:var(--kort);box-shadow:var(--skugga);color:var(--dim);font-size:22px;font-weight:720}
+.ansikte img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.ansikte.stor{width:96px;height:96px;margin:0;flex:0 0 auto}
+.folkk b,.folkk small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.folkk b{margin-top:8px;font-size:13.5px;font-weight:660;line-height:1.25}
+.folkk small{margin-top:2px;color:var(--faint);font-size:12.5px;line-height:1.25}
+.person{display:flex;align-items:center;gap:16px;padding:6px var(--kant) 4px}
+.person>div{min-width:0}.person .namn{font-size:24px}
+.uppg .lank{display:inline-block;font-size:inherit;min-height:0;padding:5px 0;margin:-5px 0}
+.galler.serie .tit b{-webkit-line-clamp:3}
+.persondel{margin-top:16px}.persondel em{font-style:normal;font-weight:600;color:var(--faint);margin-left:4px}
+.personslut{padding:0 var(--kant)}
+.tit.nu .affisch{outline:2.5px solid var(--acc-t);outline-offset:2px}
+.snart{margin-top:12px;font-size:14.5px;line-height:1.4;color:var(--ink);padding:11px 14px;border-radius:12px;background:var(--kort);border-left:3px solid #d08770}
 /* Inställningar: en lista där avsnitten fälls ut */
 .kort.inst{padding:0;overflow:hidden}
 .inst>*+*,.insin>.ins{border-top:1px solid var(--line)}
