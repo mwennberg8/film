@@ -1,4 +1,4 @@
-# Hämtar varje vecka vilka titlar TV4 Play, SVT Play och Viaplay har, så att Film & Serier
+# Hämtar varje vecka vilka titlar TV4 Play, SVT Play och Viaplay har, och Primes koder, så att Film & Serier
 # länkar rakt till dem. Rör bara lankar/*.json.
 name: Film & Serier, länkar
 on:

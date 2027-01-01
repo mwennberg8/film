@@ -1,7 +1,7 @@
 'use strict';
-/* Hämtar vilka titlar TV4 Play, SVT Play och Viaplay har, ur deras egna sitemaps, så att
-   Film & Serier kan länka rakt till titeln. De andra tjänsternas adresser kommer från
-   Movie of the Night. Körs varje vecka av .github/workflows/film-lankar.yml, eller för hand:
+/* Hämtar vilka titlar TV4 Play, SVT Play och Viaplay har, ur deras egna sitemaps, och Prime Videos
+   koder för titlar ur Wikidata, så att Film & Serier kan länka rakt till titeln. De andra tjänsternas adresser kommer från
+   Movie of the Night. Körs varje vecka av .github/workflows/lankar.yml, eller för hand:
      node lankar/hamta.js
    Svarar en tjänst inte, eller orimligt kort, behålls den gamla filen. */
 const fs = require('fs'), path = require('path');
@@ -30,6 +30,18 @@ const HAMTA = {
     const [filmer, serier] = await Promise.all(['movies', 'series'].map((n) => adresser('https://viaplay.se/sitemap-' + n + '-se.xml')));
     const ur = (l, del) => plocka(l, new RegExp('^https://viaplay\\.se/' + del + '/([^/]+)$')).map((m) => m[1]);
     return { film:ur(filmer, 'film'), butik:ur(filmer, 'store'), serie:ur(serier, 'serier') };
+  },
+  /* { TMDB-id: Primes kod (gti) utan "amzn1.dv.gti." och bindestreck }. Finns flera versioner räcker en. */
+  async prime() {
+    const del = async (egenskap) => {
+      const r = await fetch('https://query.wikidata.org/sparql?query=' + encodeURIComponent('SELECT ?t ?g WHERE { ?i wdt:P14462 ?g; wdt:' + egenskap + ' ?t } ORDER BY ?t ?g'),
+        { signal:AbortSignal.timeout(60000), headers:{ 'User-Agent':'film-och-serier', Accept:'text/csv' } });
+      if (!r.ok) throw new Error('Wikidata svarade ' + r.status);
+      const ut = {}; for (const m of (await r.text()).matchAll(/^(\d+),amzn1\.dv\.gti\.([0-9a-f-]{36})\r?$/gm)) ut[m[1]] = ut[m[1]] || m[2].replace(/-/g, '');
+      return ut;
+    };
+    const [film, serie] = await Promise.all([del('P4947'), del('P4983')]);
+    return { film, serie };
   },
 };
 const antal = (o) => Object.values(o).reduce((n, x) => n + (Array.isArray(x) ? x.length : Object.keys(x).length), 0);
