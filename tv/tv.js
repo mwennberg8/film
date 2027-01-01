@@ -128,8 +128,8 @@ function tvScen(x, stor) {
 }
 /* Dagens förslag, ett i taget. Vänster och höger byter, annars byts de av sig själva. */
 let TVFORSLAG = null;
-function tvForslag(plats, l) {
-  let i = 0, vila = 0; clearInterval(karTid);
+function tvForslag(plats, l, vanta = 0) {
+  let i = 0, vila = Date.now() + vanta; clearInterval(karTid);
   plats.innerHTML = '<div class="karusell" role="group" aria-label="Dagens förslag"><a class="hero"></a><div class="prickar">' + l.map(() => '<button tabindex="-1"></button>').join('') + '</div></div>';
   const a = plats.querySelector('.hero'), p = [...plats.querySelectorAll('.prickar button')];
   const visa = () => {
@@ -141,6 +141,39 @@ function tvForslag(plats, l) {
   KARUSELL = { steg:(d) => { vila = Date.now() + 15000; steg(d); }, nu:() => a, forst:() => i === 0 }; TVFORSLAG = { visa }; visa();
   karTid = setInterval(() => { if (!a.isConnected) { clearInterval(karTid); return; } if (!document.hidden && !hem.hidden && !hem.classList.contains('tvrader') && Date.now() > vila) steg(1); }, 8000);
 }
+/* ===================== Delat till tv:n =====================
+   Det någon skickat från telefonen i dag (tipsTill i film.js) ligger först bland förslagen och i
+   en egen rad. Kommer något nytt medan startsidan står framme visas det direkt. */
+let TVDAGENS = [], TVDELADE = [], TVKAND = null, tvDelatTur = 0;
+const tvFran = (x) => ochLista(x.fran.map((y) => namnPa(y.id))) + ' delade', tvHals = (x) => (x.fran.find((y) => y.text) || {}).text;
+const tvDelatMarke = (x) => tvFran(x) + (tvHals(x) ? ': ”' + tvHals(x) + '”' : '');
+function tvDagens(l) { TVDAGENS = l; tvVisaForslag(); }
+function tvVisaForslag(vanta) {
+  const plats = $('heroplats'); if (!plats) return;
+  const delade = TVDELADE.slice(0, 8), l = [...delade, ...TVDAGENS.filter((x) => !delade.some((y) => y.typ === x.typ && y.t.id === x.t.id))];
+  if (l.length) tvForslag(plats, l, vanta); else { plats.innerHTML = ''; TVFORSLAG = null; }
+}
+async function tvDelat() {
+  const tur = ++tvDelatTur, l = tipsTill(TVID).slice(0, 20);
+  const delade = (await Promise.all(l.map(async (x) => {
+    const typ = x.k[0] === 't' ? 'tv' : 'movie';
+    try { const t = await tmdb(typ + '/' + x.k.slice(1), { language:'sv-SE' }); if (harImdb()) await imdb(typ, t).catch(() => {}); return { typ, k:x.k, nar:x.t, fran:tvFran(x), marke:tvDelatMarke(x), t:{ ...t, genre_ids:t.genre_ids || (t.genres || []).map((g) => g.id) } }; } catch (e) { return null; }
+  }))).filter(Boolean);
+  if (tur !== tvDelatTur) return;
+  const id = (y) => y.k + '.' + y.nar, nya = TVKAND ? delade.filter((y) => !TVKAND.has(id(y))) : [], andrat = JSON.stringify(delade.map((y) => [id(y), y.marke])) !== JSON.stringify(TVDELADE.map((y) => [id(y), y.marke]));
+  if (forstaSynk) TVKAND = new Set(delade.map(id));
+  TVDELADE = delade;
+  let s = $('s-delat'); const fore = hem.querySelector('.sek:not(#s-delat),.sek-h'), hade = !!s;
+  if (!delade.length || !fore) { if (s) s.remove(); }
+  else if (!s || andrat) {
+    if (!s) { s = document.createElement('section'); s.className = 'sek'; s.id = 's-delat'; fore.before(s); }
+    const x = s.querySelector('.rad'), v = x ? x.scrollLeft : 0;
+    s.innerHTML = '<div class="sek-h"><h2>Delat till tv:n</h2></div><div class="rad">' + delade.map((y) => kort(y.t, y.typ)).join('') + '</div>'; s.lastChild.scrollLeft = v; bevaka(s.lastChild);
+  }
+  /* Dagens förslag hämtas samtidigt. Är de inte klara läggs det delade till när de är det. */
+  const plats = $('heroplats'); if (plats && !plats.querySelector('.vantar') && (andrat || (delade.length && !hade))) tvVisaForslag(nya.length ? 60000 : 0);
+  if (nya.length && (hem.hidden || !plats || hem.classList.contains('tvrader'))) toast(nya[0].fran + ' ' + titelAv(nya[0].t) + (hem.hidden ? '. Den ligger på startsidan.' : ''));
+}
 /* Var på startsidan man står: i förslaget och knapparna, eller i en av raderna. */
 function tvStall(e) {
   const sek = e && e.closest('.sek'); if (!hem.contains(e)) return;
@@ -150,7 +183,7 @@ function tvStall(e) {
   clearTimeout(tvScenTid);
   if (!sek) { if (TVFORSLAG) TVFORSLAG.visa(); return; }
   /* Håller man in pilen byts bilden först när man stannar. */
-  const x = TVTITLAR.get(e.getAttribute('href')); if (x) tvScenTid = setTimeout(() => { if (document.activeElement === e) tvScen({ ...x }, false); }, 140);
+  const h = e.getAttribute('href'), x = sek.id === 's-delat' ? TVDELADE.find((y) => adress(y.typ, y.t.id) === h) : TVTITLAR.get(h); if (x) tvScenTid = setTimeout(() => { if (document.activeElement === e) tvScen({ ...x }, false); }, 140);
 }
 
 /* ===================== Fjärrkontrollen =====================
@@ -294,8 +327,8 @@ function tvBak() {
 addEventListener('DOMContentLoaded', () => {
   const m = new MutationObserver(tvSkotSnart); m.observe(document.querySelector('.wrap'), { childList:true, subtree:true, attributes:true, attributeFilter:['hidden', 'open'] });
   addEventListener('hashchange', tvSkotSnart); tvSkotSnart(); tvKopplad();
-  /* Står appen framme länge hämtas nya betyg ändå. */
-  setInterval(() => { if (!document.hidden && gast()) hamtaBetyg(3e4); }, 3e5);
+  /* Det som delas från soffan ska synas snart. Listan ritas om ändå, så att den töms när dagen är slut. */
+  setInterval(() => { if (document.hidden) return; if (gast()) hamtaBetyg(1e4); if (forstaSynk) tvDelat(); }, 12000);
 });
 /* Tangentbord, för prov på en dator. Tv-appen skickar knapparna direkt. */
 document.addEventListener('keydown', (e) => {

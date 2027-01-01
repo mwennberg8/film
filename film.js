@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.13.0';
+const FILM_VERSION = 'v1.14.0';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -34,7 +34,7 @@ const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == n
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const Q = new URLSearchParams(location.search);
 /* Tv-appen öppnar sidan med ?tv=1 (se tv/tv.js). Tv:n är en egen person, TVID, som inte sätter betyg,
-   inte räknas bland dem som tittar och inte får tips. */
+   inte räknas bland dem som tittar och bara får tips för kvällen, se Tips. */
 const TVLAGE = Q.get('tv') === '1', TVID = 'tv';
 const DYGN = 864e5;
 
@@ -57,6 +57,7 @@ const IK = {
   angra:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
   rutor:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.800"/></svg>',
   klocka:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500h4"/></svg>',
+  tv:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M8.5 20.5h7"/></svg>',
   kryss:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>',
   ut:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 17 7M9 7h8v8"/></svg>',
   spela:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5Z"/></svg>',
@@ -143,7 +144,7 @@ function slaIhop(a, b) {
 const franGammal = (o) => Object.fromEntries(Object.keys(o || {}).filter((k) => /^[mt]\d+$/.test(k)).map((k) => [k + '.' + UTANNAMN, o[k]]));
 const lasSedda = () => slaIhop(slaIhop({}, lsGet(SEDDSPAR, {}))[0], franGammal(lsGet(SEDDGAMMAL, {})))[0];
 let SEDDA = lasSedda();
-const DEMOSEDDA = { 'p.a':['Alex', 1], 'p.b':['Kim', 1], 'm11.b':[8, 1, 1798000000], 'm12.a':[7, 1, 1797900000], 'm12.b':[5, 1, 1797900000], 'rm18.b':[[['a', 1798000000, 'Den här måste du se!']], 1] };
+const DEMOSEDDA = { 'p.a':['Alex', 1], 'p.b':['Kim', 1], 'p.tv':['Tv', 1], 'm11.b':[8, 1, 1798000000], 'm12.a':[7, 1, 1797900000], 'm12.b':[5, 1, 1797900000], 'rm18.b':[[['a', 1798000000, 'Den här måste du se!']], 1] };
 const seddData = () => (DEMO ? DEMOSEDDA : SEDDA);
 const personer = () => Object.keys(seddData()).filter((k) => k.startsWith('p.') && k !== 'p.' + TVID && seddData()[k][0]).map((k) => ({ id:k.slice(2), namn:String(seddData()[k][0]) })).sort((a, b) => a.namn.localeCompare(b.namn, 'sv'));
 /* Vem som använder enheten. Väljs en gång, och gäller bara här. */
@@ -453,7 +454,7 @@ async function kopplaTv(b) {
   const m = TVLANK.exec(location.hash), p = b.closest('.kort').querySelector('p'); if (!m) return;
   b.disabled = true; p.textContent = 'Kopplar tv:n…';
   const fel = (t) => { b.disabled = false; b.textContent = 'Försök igen'; p.textContent = t; };
-  andraSedda((l, nu) => { if (!l['p.' + TVID] || !l['p.' + TVID][0]) l['p.' + TVID] = ['Tv', nu]; if (!l['j.' + TVID]) l['j.' + TVID] = [mina(), nu]; });
+  andraSedda((l, nu) => { if (!l['p.' + TVID] || !l['p.' + TVID][0]) l['p.' + TVID] = ['Tv', l['p.' + TVID] ? Math.max(nu, l['p.' + TVID][1] + 1) : nu]; if (!l['j.' + TVID]) l['j.' + TVID] = [mina(), nu]; });
   const x = INBJ[TVID]; if (!(x && x[2]) && !await nyLank(TVID)) { fel('Homey svarar inte. Försök igen om en stund.'); return; }
   const skicka = (extra) => { const ctl = new AbortController(); setTimeout(() => ctl.abort(), 60000);   // Chrome kan stå och vänta på Tillåt
     return fetch('http://' + m[1] + ':' + m[2] + '/koppla?k=' + m[3], { method:'POST', cache:'no-store', signal:ctl.signal, body:JSON.stringify({ a:BJUDADRESS, k:INBJ[TVID][0] }), ...extra }); };
@@ -1129,8 +1130,8 @@ async function hero() {
   };
   for (const k of [...FORSLAGORDNING, 'popular', 'sevart', 'nya', 'popular', 'sevart']) { if (valda.length >= 5 || !kvar()) break; const x = await nasta(k); if (x) valda.push(x); }
   if (!kvar()) return;
+  if (TVLAGE) { HEROVISAR = valda.map((x) => typ[0] + x.t.id); tvDagens(valda.map((x) => ({ ...x, typ, marke:FORSLAG[x.k][0] }))); return; }
   if (!valda.length) { plats.innerHTML = ''; return; }
-  if (TVLAGE) { HEROVISAR = valda.map((x) => typ[0] + x.t.id); tvForslag(plats, valda.map((x) => ({ ...x, typ, marke:FORSLAG[x.k][0] }))); return; }
   const bilden = (x, i, kopia) => '<a class="hero" data-hero="' + typ[0] + x.t.id + '" href="' + adress(typ, x.t.id) + '"' + (kopia ? ' aria-hidden="true" tabindex="-1"' : '') + '>' + ritad(x.t)
     + (x.t.backdrop_path ? '<img src="' + esc(bild(x.t.backdrop_path, 'w1280')) + '" alt=""' + (i ? ' loading="lazy"' : '') + '>' : '')
     + '<span class="hero-t"><i>' + FORSLAG[x.k][0] + '</i><b>' + esc(titelAv(x.t)) + '</b><span>' + esc(varText(x.t, x.d)) + '</span></span>' + seddMarke(typ[0] + x.t.id) + sparMarke(typ[0] + x.t.id) + '</a>';
@@ -1185,14 +1186,19 @@ function karusell(plats, n, bas) {
    Man tipsar någon om en titel. Avsändarens rad har en post per mottagare:
      'rm603.<från>' : [[[till, tid, hälsning], …], ändrad]
    och mottagaren som stänger tipset skriver en egen: 'bm603.<till>' : [tid, ändrad].
-   Ett tips försvinner också när mottagaren satt betyg efter att det kom. */
-const TIPSMAX = 20, HALSNINGMAX = 140;
+   Ett tips försvinner också när mottagaren satt betyg efter att det kom.
+   Är mottagaren tv:n (TVID) visas titeln på tv:ns startsida (tvDelat i tv/tv.js) till nästa
+   morgon. Inget tas bort då, det som skickades tidigare visas bara inte längre. */
+const TIPSMAX = 20, HALSNINGMAX = 140, TVRENSAS = 5;   // klockan fem, så att en sen kväll hänger ihop
+function tvDygn() { const d = new Date(); if (d.getHours() < TVRENSAS) d.setDate(d.getDate() - 1); d.setHours(TVRENSAS, 0, 0, 0); return Math.floor(d / 1000); }
+const harTv = () => !!(seddData()['p.' + TVID] || [])[0], tipsJag = () => (TVLAGE ? TVID : jagId());
+const mottagare = (id) => (id === TVID ? 'tv:n' : namnPa(id));
 function tipsTill(id) {
-  const l = seddData(), ut = new Map(); if (!id) return [];
+  const l = seddData(), ut = new Map(), fran = id === TVID ? tvDygn() : 0; if (!id) return [];
   for (const n of Object.keys(l)) {
     const m = /^r([mt]\d+)\.([a-z0-9]+)$/.exec(n); if (!m || m[2] === id || !l['p.' + m[2]] || !Array.isArray(l[n][0])) continue;
     const x = l[n][0].find((y) => Array.isArray(y) && y[0] === id), b = l['b' + m[1] + '.' + id], g = l[m[1] + '.' + id];
-    if (!x || (b && b[0] >= x[1]) || (g && Number(g[0]) > 0 && g[1] >= x[1])) continue;
+    if (!x || x[1] < fran || (b && b[0] >= x[1]) || (g && Number(g[0]) > 0 && g[1] >= x[1])) continue;
     const y = ut.get(m[1]) || { k:m[1], t:0, fran:[] }; ut.set(m[1], y);
     y.t = Math.max(y.t, Number(x[1]) || 0); y.fran.push({ id:m[2], text:String(x[2] || ''), t:Number(x[1]) || 0 });
   }
@@ -1200,9 +1206,10 @@ function tipsTill(id) {
 }
 const ochLista = (l) => l.join(', ').replace(/, ([^,]*)$/, ' och $1');
 const tipsNamn = (x) => ochLista(x.fran.map((y) => namnPa(y.id))) + ' tipsar dig';
-const stangTips = (k) => { const id = jagId(); if (id) andraSedda((l, nu) => { l['b' + k + '.' + id] = [nu, nu]; }); };
+const stangTips = (k) => { const id = tipsJag(); if (id) andraSedda((l, nu) => { l['b' + k + '.' + id] = [nu, nu]; }); };
 /* Korten på startsidan. De ritas om bara när något har ändrats. */
 async function ritaTips() {
+  if (TVLAGE) { tvDelat(); return; }
   const plats = $('tips'); if (!plats) return;
   const l = tipsTill(jagId()).slice(0, 10), marke = JSON.stringify(l); if (plats.dataset.marke === marke) return; plats.dataset.marke = marke;
   if (!l.length) { plats.innerHTML = plats.className = ''; return; }
@@ -1218,8 +1225,8 @@ async function ritaTips() {
 }
 /* På titelsidan: vem som tipsade och vad de skrev. */
 function tipsRad(k) {
-  const x = tipsTill(jagId()).find((y) => y.k === k); if (!x) return '';
-  return '<div class="tipsnot">' + x.fran.map((y) => '<p><i style="background:' + fargAv(y.id) + '">' + bokstav(y.id) + '</i><span><b>' + esc(namnPa(y.id)) + ' tipsar dig</b>' + (y.text ? '<br>”' + esc(y.text) + '”' : '') + '</span></p>').join('') + '</div>';
+  const x = tipsTill(tipsJag()).find((y) => y.k === k); if (!x) return '';
+  return '<div class="tipsnot">' + x.fran.map((y) => '<p><i style="background:' + fargAv(y.id) + '">' + bokstav(y.id) + '</i><span><b>' + esc(namnPa(y.id)) + (TVLAGE ? ' delade den här</b>' : ' tipsar dig</b>') + (y.text ? '<br>”' + esc(y.text) + '”' : '') + '</span></p>').join('') + (TVLAGE ? '<button class="knapp" data-tipsbort="' + k + '">Ta bort från tv:n</button>' : '') + '</div>';
 }
 /* Öppnas titeln från en avisering kommer tipset ofta först med synken. */
 function fyllTipsrad() { const e = $('tipsrad'); if (e && !e.firstChild && titelInfo) e.innerHTML = tipsRad(titelInfo.k); }
@@ -1231,9 +1238,9 @@ function oppnaTips() {
   TIPSA = { ...titelInfo, typ:titelInfo.k[0] === 't' ? 'tv' : 'movie', till:[], bild:null };
   TIPSA.bild = tipsBild(TIPSA).catch(() => null);
   let d = $('tipsark'); if (!d) { d = document.createElement('dialog'); d.id = 'tipsark'; d.className = 'ark'; d.setAttribute('aria-labelledby', 'tipsrubrik'); document.body.append(d); }
-  const { k, t } = TIPSA, jag = jagId(), andra = personer().filter((p) => p.id !== jag);
+  const { k, t } = TIPSA, jag = jagId(), andra = [...(harTv() ? [{ id:TVID, namn:'Tv' }] : []), ...personer().filter((p) => p.id !== jag)], pagar = harTv() && tipsTill(TVID).some((x) => x.k === k);
   d.innerHTML = '<div><div class="ark-h"><span class="affisch">' + ritad(t) + (t.poster_path ? '<img src="' + esc(bild(t.poster_path, 'w342')) + '" alt="">' : '') + '</span><div><h2 id="tipsrubrik">Tipsa om ' + esc(titelAv(t)) + '</h2><p>' + (andra.length ? 'Vem ska få tipset?' : 'Skicka det som en bild i ett meddelande.') + '</p></div><button class="rund" data-gor="tipsstang" aria-label="Stäng">' + IK.kryss + '</button></div>'
-    + (andra.length ? '<div class="sltitt" role="group" aria-label="Vem ska få tipset?">' + andra.map((p) => { const b = betygAv(k, p.id); return '<button data-tipstill="' + esc(p.id) + '" aria-pressed="false"><i style="background:' + fargAv(p.id) + '">' + bokstav(p.id) + '</i><span>' + esc(p.namn) + '</span>' + (b ? '<small>gav ' + b.b + '</small>' : '') + '</button>'; }).join('') + '</div>' : '')
+    + (andra.length ? '<div class="sltitt" role="group" aria-label="Vem ska få tipset?">' + andra.map((p) => { const tv = p.id === TVID, b = !tv && betygAv(k, p.id); return '<button data-tipstill="' + esc(p.id) + '" aria-pressed="false">' + (tv ? '<i class="tvm">' + IK.tv + '</i>' : '<i style="background:' + fargAv(p.id) + '">' + bokstav(p.id) + '</i>') + '<span>' + esc(p.namn) + '</span>' + (b ? '<small>gav ' + b.b + '</small>' : tv && pagar ? '<small>visas nu</small>' : '') + '</button>'; }).join('') + '</div>' : '')
     + '<input id="tipstext" type="text" maxlength="' + HALSNINGMAX + '" autocomplete="off" enterkeyhint="done" placeholder="Skriv en hälsning om du vill" aria-label="Hälsning">'
     + (andra.length ? '<button class="knapp pri" data-gor="tipsskicka" id="tipsskicka" disabled>Välj vem som ska få tipset</button>' : '')
     + '<button class="knapp' + (andra.length ? '' : ' pri') + '" data-gor="tipsdela">' + IK.dela + '<span>Skicka som bild i ett meddelande</span></button><p class="fel" id="tipsfel" role="status" hidden></p></div>';
@@ -1243,7 +1250,7 @@ const stangTipsark = () => { const d = $('tipsark'); if (d && d.open) d.close();
 function valjTipsTill(id, knapp) {
   TIPSA.till = TIPSA.till.includes(id) ? TIPSA.till.filter((x) => x !== id) : [...TIPSA.till, id];
   knapp.setAttribute('aria-pressed', TIPSA.till.includes(id));
-  const b = $('tipsskicka'); b.disabled = !TIPSA.till.length; b.textContent = TIPSA.till.length ? 'Skicka tips till ' + ochLista(TIPSA.till.map(namnPa)) : 'Välj vem som ska få tipset';
+  const b = $('tipsskicka'); b.disabled = !TIPSA.till.length; b.textContent = TIPSA.till.join() === TVID ? 'Visa på tv:n' : TIPSA.till.length ? 'Skicka tips till ' + ochLista(TIPSA.till.map(mottagare)) : 'Välj vem som ska få tipset';
 }
 const halsning = () => $('tipstext').value.trim().replace(/\s+/g, ' ').slice(0, HALSNINGMAX);
 async function skickaTips() {
@@ -1252,13 +1259,13 @@ async function skickaTips() {
     const fore = l[rad] && Array.isArray(l[rad][0]) ? l[rad][0] : [], t = Math.max(nu, l[rad] ? l[rad][1] + 1 : 0);
     l[rad] = [[...till.map((id) => [id, t, text]), ...fore.filter((x) => !till.includes(x[0]))].slice(0, TIPSMAX), t];
   });
-  const namn = ochLista(till.map(namnPa)), kropp = $('tipsark').firstChild;
+  const namn = ochLista(till.map(mottagare)), tv = till.includes(TVID), baraTv = tv && till.length === 1, folk = ochLista(till.filter((x) => x !== TVID).map(namnPa)), kropp = $('tipsark').firstChild;
   for (const x of kropp.querySelectorAll('.sltitt,#tipstext,#tipsskicka,#tipsfel')) x.remove();
-  $('tipsrubrik').textContent = 'Tips till ' + namn; const info = kropp.querySelector('.ark-h p'); info.textContent = 'Skickar…'; info.setAttribute('role', 'status');
-  const dela = kropp.querySelector('[data-gor=tipsdela]'); dela.classList.add('pri'); dela.lastChild.textContent = 'Skicka också som meddelande';
-  dela.insertAdjacentHTML('afterend', '<button class="knapp" data-gor="tipsstang">Klar</button><p class="fel" id="tipsfel" role="status" hidden></p>'); $('tipsrubrik').focus({ preventScroll:true });
+  $('tipsrubrik').textContent = baraTv ? 'Visas på tv:n' : 'Tips till ' + namn; const info = kropp.querySelector('.ark-h p'); info.textContent = 'Skickar…'; info.setAttribute('role', 'status');
+  const dela = kropp.querySelector('[data-gor=tipsdela]'); dela.classList.toggle('pri', !baraTv); dela.lastChild.textContent = 'Skicka också som meddelande';
+  dela.insertAdjacentHTML('afterend', '<button class="knapp' + (baraTv ? ' pri' : '') + '" data-gor="tipsstang">Klar</button><p class="fel" id="tipsfel" role="status" hidden></p>'); $('tipsrubrik').focus({ preventScroll:true });
   await synka(); if (TIPSA !== denna || !info.isConnected) return;
-  info.textContent = DEMO || SPARLAGE === 'homey' ? 'Tipset är skickat. Det syns överst nästa gång ' + namn + ' öppnar appen.'
+  info.textContent = DEMO || SPARLAGE === 'homey' ? (tv ? 'Kommer upp på tv:ns startsida inom en halv minut om appen är öppen där, och ligger kvar till i morgon.' : 'Tipset är skickat.') + (folk ? (tv ? ' ' + folk + ' ser tipset' : ' Det syns') + ' överst nästa gång ' + (tv ? 'appen öppnas.' : folk + ' öppnar appen.') : '')
     : SPARLAGE === 'ingen' ? 'Enheten är inte inloggad på Homey, så tipset når inte fram. Skicka det som ett meddelande i stället.' : 'Tipset kom inte fram än. Appen försöker igen nästa gång den öppnas.';
 }
 /* Bilden till meddelandet: affischen på titelns egen bild, namnet och ens betyg.
@@ -2147,7 +2154,7 @@ document.addEventListener('keydown', (e) => {
 let forstaSynk = false;
 function hamtaBetyg(minst = 0) {
   if (!forstaSynk || Date.now() - SYNKAD < minst) return;
-  synka().then((nytt) => { avisKolla().then(avisFraga); if (nytt) { if (!hem.hidden) ritaTips(); fyllTipsrad(); if (location.hash === '#slumpa') ritaSlumpa(); if (location.hash === '#sedda') visaSedda(); else if (location.hash === '#minlista') { if (jagId()) visaLista(); } else if (!byterJag) ritaVem(); } });
+  synka().then((nytt) => { avisKolla().then(avisFraga); if (nytt) { if (TVLAGE || !hem.hidden) ritaTips(); fyllTipsrad(); if (location.hash === '#slumpa') ritaSlumpa(); if (location.hash === '#sedda') visaSedda(); else if (location.hash === '#minlista') { if (jagId()) visaLista(); } else if (!byterJag) ritaVem(); } });
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (forstaSynk) avisKolla().then(avisFraga); hamtaBetyg(3e4); if (!hem.hidden && HEMMARKE && HEMMARKE !== 'start') visaHem(); });   // ny dag, nya förslag
 let ritaVagar = () => {};
@@ -2609,7 +2616,7 @@ document.addEventListener('click', (ev) => {
   else if (d.gor === 'tipsskicka') skickaTips();
   else if (d.gor === 'tipsdela') delaTips(b);
   else if (d.tipstill) valjTipsTill(d.tipstill, b);
-  else if (d.tipsbort) { stangTips(d.tipsbort); ritaTips(); toast('Tipset är borttaget'); }
+  else if (d.tipsbort) { stangTips(d.tipsbort); if (TVLAGE) $('tipsrad').innerHTML = ''; ritaTips(); toast(TVLAGE ? 'Borttagen från startsidan' : 'Tipset är borttaget'); }
   else if (d.gor === 'slumpsida') ga('#slumpa');
   else if (d.gor === 'slumpa') slumpa();
   else if (d.gor === 'slfilter') { svFilter = false; ga('#slumpfilter'); }
@@ -2644,7 +2651,12 @@ document.addEventListener('click', (ev) => {
   else if (d.bjudskicka) skickaLank(d.bjudskicka);
   else if (d.bjudfraga || d.gor === 'bjudavbryt') { bjudFraga = d.bjudfraga || ''; ritaBjud(); }
   else if (d.bjudny) bjudAndra(b, () => nyLank(d.bjudny), 'Den nya länken är klar att skicka');
-  else if (d.bjudav) bjudAndra(b, () => { const f = INBJ[d.bjudav]; return sparaInbj(d.bjudav, [f[0], Math.max(Math.floor(Date.now() / 1000), f[1] + 1), 0, f[3] || []]); }, d.bjudav === TVID ? 'Tv:n är frånkopplad' : 'Länken är avstängd');
+  else if (d.bjudav) bjudAndra(b, async () => {
+    const f = INBJ[d.bjudav], ok = await sparaInbj(d.bjudav, [f[0], Math.max(Math.floor(Date.now() / 1000), f[1] + 1), 0, f[3] || []]);
+    /* Utan namn går tv:n inte att välja som mottagare. Den får det tillbaka när den kopplas igen. */
+    if (ok && d.bjudav === TVID) andraSedda((l, nu) => { const r = l['p.' + TVID]; l['p.' + TVID] = ['', r ? Math.max(nu, r[1] + 1) : nu]; });
+    return ok;
+  }, d.bjudav === TVID ? 'Tv:n är frånkopplad' : 'Länken är avstängd');
   else if (d.gor === 'bjudkopiera') kopiera(location.href, 'Länken är kopierad');
   else if (d.gor === 'bjudhem') location.replace('#');
   else if (d.gor === 'bjudfortsatt') oppnaLank(lasLank(location.hash));

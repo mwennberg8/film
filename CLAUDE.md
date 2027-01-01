@@ -28,6 +28,7 @@ gäller nu, och ett tomt avsnitt döljs. API-nycklarna ligger under Avancerat. E
 
 **På tv** (sedan v1.5.0): samma sida med `?tv=1`, som också laddar `tv/tv.js` (fjärrkontroll, koppling)
 och `tv/tv.css`. Tv:n är den fasta personen `tv` (`TVID`): inga egna betyg, räknas inte i `personer()`.
+Tips till `tv` (v1.14.0) visas överst på tv:ns startsida till klockan fem nästa morgon (`tvDygn`, `tvDelat`).
 Den kopplas med en QR-kod som ägarens telefon öppnar (`visaTvPar`) och synkar sedan som en inbjuden. Android-appen
 ligger i `tv/app` (`bygg.sh`) och blir `tv.apk`. Nyckeln den signeras med ligger **inte** i repot.
 Höj `versionCode` när appen byggs om. Prova allt nytt också med `?tv=1` i 960 × 540.

@@ -221,3 +221,7 @@ html.tv[data-theme=dark]{--bg:#14090b;--kort:#29161a;--line:rgba(255,225,220,.12
 #tvval h2{font-size:18px;font-weight:760;padding:0 12px 10px}
 #tvval div{overflow-y:auto;padding:4px}
 #tvval button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:46px;padding:0 14px;border-radius:12px;font-size:16px;font-weight:660;text-align:left}
+/* Det någon delat till tv:n: vem, hälsningen och en knapp till höger. */
+.tv .tipsnot{display:flex;flex-wrap:wrap;align-items:center;gap:10px 28px;width:fit-content;max-width:100%}
+.tv .tipsnot p+p{margin:0}
+.tv .tipsnot .knapp:not(.tvf){background:var(--line)}
