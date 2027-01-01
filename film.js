@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.18.0';
+const FILM_VERSION = 'v1.19.0';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -788,7 +788,7 @@ const betygText = (n) => Number(n).toLocaleString('sv-SE', { minimumFractionDigi
 /* ===================== Rader och affischer ===================== */
 let TYP = lsGet('film_typ', 'movie') === 'tv' ? 'tv' : 'movie';
 const APPNAMN = 'Film & Serier';
-/* 'allt', 'mina' (det som ingår), 'hyr' (hyra och köpa) eller en tjänstenyckel. Valet i raden är kvar
+/* 'allt', 'mina' (det som ingår), 'hyr' (bara går att hyra eller köpa) eller en tjänstenyckel. Valet i raden är kvar
    nästa gång på enheten. Finns tjänsten inte längre bland ens egna visas Allt, se ritaHem. */
 let KALLA = DEMO ? 'allt' : String(lsGet('film_kalla', 'allt') || 'allt');
 function sattKalla(k) { KALLA = k; if (!DEMO) lsSet('film_kalla', k); }
@@ -941,10 +941,14 @@ function filterSalla(typ) {
   };
 }
 
+/* Hyr & Köp visar bara det som måste hyras eller köpas (v1.19.0), så det som ingår någonstans ska bort. De här hyr aldrig ut
+   något (mätt på 1 300 titlar 2027-01-01), så TMDB kan ta bort deras. Viaplay, Rakuten och TriArt gör både och, och
+   sållas titel för titel i uppfyller, liksom det som inte står här. */
+const INGARALLTID = [8, 1796, 175, 9, 119, 337, 1899, 1825, 1773, 2801, 350, 2243, 493, 1944, 497, 496, 283, 1968, 11, 201, 435, 2358, 588, 287, 223, 296, 151, 197, 1736].join('|');
 async function upptack(typ, kalla, par, sida = 1) {
   /* Utan region: med den svarar TMDB med svenskt premiärår (Nosferatu blir 1970), och då stämmer inte sorteringen på år. */
   const p = Object.assign({ language:'sv-SE', watch_region:'SE', include_adult:'false', page:sida }, par);
-  if (kalla === 'hyr') p.with_watch_monetization_types = 'rent|buy';
+  if (kalla === 'hyr') { p.with_watch_monetization_types = 'rent|buy'; p.without_watch_providers = INGARALLTID; }
   else if (kalla === 'allt') p.with_watch_monetization_types = 'flatrate|free|ads|rent|buy';
   else {
     const u = await utbud();
@@ -959,7 +963,7 @@ async function upptack(typ, kalla, par, sida = 1) {
    Viaplay hämtas tre sidor åt gången och sållas innan de visas. */
 const BLANDAD = (typ, kalla) => typ === 'movie' && kalla === 'viaplay';
 /* Då stämmer inte TMDB:s antal heller. Bland Mina tjänster är de få, och tas bort när märket hämtas. */
-const OSAKER = (typ, kalla) => BLANDAD(typ, kalla) || (typ === 'movie' && kalla === 'mina' && mina().includes('viaplay'));
+const OSAKER = (typ, kalla) => kalla === 'hyr' || BLANDAD(typ, kalla) || (typ === 'movie' && kalla === 'mina' && mina().includes('viaplay'));
 async function urval(typ, kalla, par, sida = 1) {
   if (!BLANDAD(typ, kalla) || DEMO) return upptack(typ, kalla, par, sida);
   const n = (sida - 1) * 3, sidor = await Promise.all([1, 2, 3].map((i) => upptack(typ, kalla, par, n + i)));
@@ -1031,7 +1035,7 @@ async function markera(el) {
 function uppfyller(krav, e) {
   if ((krav === 'allt' || krav === 'hyr') && baraDold(e)) return false;
   if (krav === 'allt') return true;
-  if (krav === 'hyr') return e.hyr.length > 0 || e.kop.length > 0;
+  if (krav === 'hyr') return !e.mina.length && !e.andra.length && !e.gratis.length && (e.hyr.length > 0 || e.kop.length > 0);
   if (krav === 'mina') return e.mina.length > 0 || e.gratis.some((x) => mina().includes(x.k));
   return [...e.mina, ...e.andra, ...e.gratis].some((x) => x.k === krav);
 }
