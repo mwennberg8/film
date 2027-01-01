@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.12.2';
+const FILM_VERSION = 'v1.13.0';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -877,7 +877,6 @@ function sortVal(id, val, alla = SORT) {
   return '<label class="chip sort' + (val !== alla[0][0] && id === 'hem' ? ' vald' : '') + '">' + IK.sort + '<span>' + esc(alla.find((x) => x[0] === val)[1]) + '</span>'
     + '<select data-sort="' + id + '" aria-label="Sortera">' + alla.map((x) => '<option value="' + x[0] + '"' + (x[0] === val ? ' selected' : '') + '>' + esc(x[1]) + '</option>').join('') + '</select></label>';
 }
-const sortRad = (id, val, alla) => '<div class="chips sortrad">' + sortVal(id, val, alla) + '</div>';
 /* Ett val i raden ovanför en lista. Det första i alla betyder "inget valt". */
 const valChip = (id, v, alla, etikett) => '<label class="chip sort' + (v ? ' vald' : '') + '"><span>' + esc(alla.find((x) => x[0] === v)[1]) + '</span>' + IK.ned
   + '<select data-sort="' + id + '" aria-label="' + etikett + '">' + alla.map((x) => '<option value="' + x[0] + '"' + (x[0] === v ? ' selected' : '') + '>' + esc(x[1]) + '</option>').join('') + '</select></label>';
@@ -1879,12 +1878,7 @@ async function raknaFilter() {
 /* Min lista sparar bara typ och id ("m603", "t1399") – resten hämtas. */
 let LISTSORT = '', SOKSORT = '';
 const LISTVAL = [['', 'Senast sparad'], ...SORT.slice(1)], SOKVAL = [['', 'Bäst träff'], ...SORT.slice(1)];
-async function listKort(sort) {
-  const l = listan();
-  const x = await Promise.all(l.map((s) => { const typ = s[0] === 't' ? 'tv' : 'movie';
-    return tmdb(typ + '/' + s.slice(1), { language:'sv-SE' }).then((t) => ({ t, typ }), () => null); }));
-  return (await sortera(x.filter(Boolean), sort)).map((y) => kort(y.t, y.typ, sort === 'betyg')).join('');
-}
+let LF = SOKTOMT(), listTitlar = [], listSaknas = 0, listTur = 0;
 /* Bakom bokmärket: det man sparat för att se, och det man har sett. */
 const listflikar = (sedda) => TVLAGE ? '' : '<div class="seg listseg" role="group" aria-label="Vilken lista"><button data-lista="#minlista" aria-pressed="' + !sedda + '">Sparade</button><button data-lista="#sedda" aria-pressed="' + !!sedda + '">Sedda</button></div>';
 function gemensamt() {
@@ -1895,10 +1889,37 @@ async function visaLista() {
   const jag = ++tur, l = listan(); topp('Min lista', true);
   if (!jagId()) { ovrig.innerHTML = listflikar() + '<section class="kort">' + vemVal() + '</section>'; return; }
   if (!l.length) { ovrig.innerHTML = listflikar() + gemensamt() + '<div class="tom"><b>Din lista är tom</b>Tryck på bokmärket på en film eller serie för att spara den här.</div>'; return; }
-  ovrig.innerHTML = listflikar() + gemensamt() + (l.length > 1 ? sortRad('lista', LISTSORT, LISTVAL) : '') + '<div class="galler" id="alla">' + vantar(Math.min(12, l.length)) + '</div>';
-  const h = await listKort(LISTSORT); if (jag !== tur) return;
-  if (!h) { ovrig.innerHTML = felruta(new Fel('nat', 'Filmdatabasen svarar inte.'), true); return; }
-  $('alla').innerHTML = h; bevaka($('alla'));
+  ovrig.innerHTML = listflikar() + gemensamt() + '<div class="chips filterrad" id="listval"></div><p class="antal"><span id="listantal" role="status"></span></p><div id="alla"><div class="galler">' + vantar(Math.min(12, l.length)) + '</div></div>';
+  const x = await Promise.all(l.map((s) => { const typ = s[0] === 't' ? 'tv' : 'movie';
+    return tmdb(typ + '/' + s.slice(1), { language:'sv-SE' }).then((t) => ({ t:{ ...t, genre_ids:t.genre_ids || (t.genres || []).map((g) => g.id) }, typ }), () => null); }));
+  if (jag !== tur) return;
+  listTitlar = x.filter(Boolean);
+  if (!listTitlar.length) { ovrig.innerHTML = felruta(new Fel('nat', 'Filmdatabasen svarar inte.'), true); return; }
+  listSaknas = l.length - listTitlar.length; ritaLista();
+}
+/* Samma val som i Sedda. Betyget är det från IMDb eller TMDB, för man har inte sett titlarna själv än. */
+async function ritaLista() {
+  const jag = tur, denna = ++listTur, rad = $('listval'); if (!rad) return;
+  const genrer = [['', 'Alla genrer'], ...GENRER.filter((g) => listTitlar.some((x) => harGenre(x, g[0]))).map((g) => [g[0], g[1]])];
+  if (!genrer.some((g) => g[0] === LF.genre)) LF.genre = '';
+  const pa = Object.values(LF).some(Boolean), x = rad.scrollLeft;
+  rad.hidden = listTitlar.length < 2 && !pa;
+  rad.innerHTML = sortVal('lista', LISTSORT, LISTVAL) + valChip('listf:typ', LF.typ, SEDDTYP, 'Film eller serie') + valChip('listf:genre', LF.genre, genrer, 'Genre')
+    + valChip('listf:betyg', LF.betyg, BETYGVAL(), 'Lägsta betyg') + valChip('listf:ar', LF.ar, ARVAL, 'Årtal') + (pa ? rensaChip('listrensa') : '');
+  rad.scrollLeft = x;
+  let l = listTitlar.filter((y) => (!LF.typ || y.typ === LF.typ) && (!LF.genre || harGenre(y, LF.genre)) && (!LF.ar || inomAr(y.t, LF.ar)));
+  let fel = null;
+  try {
+    if (LF.betyg || LISTSORT === 'betyg') $('listantal').textContent = 'Hämtar betygen…';
+    if (LF.betyg) { const ok = await Promise.all(l.map((y) => overBetyg(y.typ, y.t, Number(LF.betyg)))); l = l.filter((y, i) => ok[i]); }
+    l = await sortera(l, LISTSORT);
+  } catch (e) { fel = e; }
+  if (jag !== tur || denna !== listTur) return;
+  if (fel) { $('listantal').textContent = ''; $('alla').innerHTML = felruta(fel, true); return; }
+  $('listantal').textContent = (pa ? l.length + ' av ' : '') + listTitlar.length + (listTitlar.length === 1 ? ' titel' : ' titlar') + (listSaknas > 0 ? ', ' + listSaknas + ' gick inte att hämta just nu' : '');
+  $('alla').innerHTML = l.length ? '<div class="galler">' + l.map((y) => kort(y.t, y.typ, LISTSORT === 'betyg')).join('') + '</div>'
+    : '<div class="tom"><b>Inget passar valen</b><div class="knappar"><button class="knapp" data-gor="listrensa">Rensa valen</button></div></div>';
+  bevaka($('alla'));
 }
 
 /* ===================== Sedda ===================== */
@@ -2608,6 +2629,7 @@ document.addEventListener('click', (ev) => {
   else if (d.gor === 'taoverlista') { taOverLista(); toast('Listan är din nu'); visaLista(); }
   else if (d.gor === 'taover') { taOverBetyg(); toast('Betygen är dina nu'); ritaVem(); if (location.hash === '#sedda') visaSedda(); }
   else if (d.gor === 'bortperson') { const id = jagId(); andraSedda((l, nu) => { l['p.' + id] = ['', nu]; }); bytTill(''); }
+  else if (d.gor === 'listrensa') { LF = SOKTOMT(); ritaLista(); }
   else if (d.gor === 'seddrensa') { SF = SEDDTOMT(); ritaSedda(); }
   else if (d.gor === 'avispa') avisPa();
   else if (d.gor === 'avisnej') { avisNej(); stangAvis(); }
@@ -2637,7 +2659,8 @@ document.addEventListener('change', (ev) => {
   if (id === 'hem') { F.sort = v; behallRad(); }
   else if (id === 'sedda') { SEDDORDN = v; ritaSedda(); }
   else if (id.startsWith('sedda:')) { SF[id.slice(6)] = v; ritaSedda(); }
-  else if (id === 'lista') { LISTSORT = v; visaLista(); }
+  else if (id === 'lista') { LISTSORT = v; ritaLista(); }
+  else if (id.startsWith('listf:')) { LF[id.slice(6)] = v; ritaLista(); }
   else if (id === 'sok') { SOKSORT = v; sokNu(SOKT); }
   else if (id.startsWith('sokf:')) { SOKF[id.slice(5)] = v; sokNu(SOKT); }
   else { const [f, k] = id.split(':'); ALLAVAL[TYP + k][{ alla:'sort', allag:'genre', allab:'betyg' }[f]] = f === 'alla' ? v || 'popular' : v; visaAlla(k); }
