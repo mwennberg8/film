@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.19.0';
+const FILM_VERSION = 'v1.20.0';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -843,18 +843,28 @@ const LANGD = [['l90', 'Under 90 min', 89], ['l120', 'Under 2 timmar', 119]];
 const AR = [['nytt', 'Senaste två åren', () => [new Date().getFullYear() - 1, 2100]], ['10', '2010-talet', () => [2010, 2019]], ['00', '2000-talet', () => [2000, 2009]],
   ['90', '90-talet', () => [1990, 1999]], ['80', '80-talet', () => [1980, 1989]], ['aldre', 'Äldre', () => [1900, 1979]]];
 const SORT = [['', 'Populärast'], ['betyg', 'Högst betyg'], ['nyast', 'Nyast först'], ['aldst', 'Äldst först']];
-const TOMT = () => ({ genrer:[], tema:'', barn:'', langd:'', ar:'', betyg:'', sprak:'', sort:'' });
+const TOMT = () => ({ genrer:[], tema:'', barn:'', langd:'', ar:'', betyg:'', sprak:'', sort:'', utan:[] });
 let F = TOMT();
 /* "Vad ska vi se?" har ett eget filter, där också teman är flerval. Filterknapparna
    (data-f) gäller det filter vars sida är öppen. */
-const SLTOMT = () => ({ ...TOMT(), tema:[], utan:[] });
+const SLTOMT = () => ({ ...TOMT(), tema:[] });
 /* Sådant man väljer bort. Barn finns inte som egen genre för filmer, där gäller familj.
-   Det bortvalda sparas på enheten, resten av filtret gäller tills appen stängs. */
+   Det bortvalda sparas på enheten, resten av filtret gäller tills appen stängs.
+   Startsidan har sitt eget (v1.20.0). Det gäller också raderna och karusellen, som ligger kvar. */
 const UTAN = [['barn', 'Barn och familj', [10751], [10762, 10751]], ['animerat', 'Animerat och tecknat', [16], [16]], ['skrack', 'Skräck', [27], null],
   ['dok', 'Dokumentärer', [99], [99]], ['reality', 'Reality', null, [10764]]];
-const UTANSPAR = 'film_slutan';
-let SLF = SLTOMT(); { const l = lsGet(UTANSPAR, []); if (Array.isArray(l)) SLF.utan = l.filter((k) => UTAN.some((x) => x[0] === k)); }
-const slSparaUtan = () => lsSet(UTANSPAR, SLF.utan);
+const UTANSPAR = 'film_slutan', HEMUTANSPAR = 'film_hemutan';
+const lasUtan = (n) => { const l = lsGet(n, []); return Array.isArray(l) ? l.filter((k) => UTAN.some((x) => x[0] === k)) : []; };
+let SLF = SLTOMT(); SLF.utan = lasUtan(UTANSPAR); F.utan = lasUtan(HEMUTANSPAR);
+const slSparaUtan = () => lsSet(UTANSPAR, SLF.utan), sparaUtan = () => lsSet(HEMUTANSPAR, F.utan);
+const utanId = (typ) => UTAN.filter((x) => F.utan.includes(x[0])).flatMap((x) => gId(x, typ) || []);
+/* Har man bett om genren själv, i Visa alla, går det före. */
+function utanBort(typ, par) {
+  const med = String(par.with_genres || '').split(/[,|]/).map(Number), bort = utanId(typ).filter((g) => !med.includes(g));
+  return bort.length ? { ...par, without_genres:bort.join(',') } : par;
+}
+/* Raderna som inte handlar om något man valt bort. */
+const raderNu = () => { const bort = utanId(TYP); return RADER[TYP].filter((x) => !bort.includes(x[2]().with_genres)); };
 const paSlFilter = () => location.hash === '#slumpfilter';
 const filterNu = () => (paSlFilter() ? SLF : F), typNu = () => (paSlFilter() ? SLUMP.typ : TYP);
 const gId = (g, typ) => (typ === 'tv' ? g[3] : g[2]);
@@ -871,7 +881,8 @@ function aktiva(typ, f = F) {
   for (const x of UTAN) if ((f.utan || []).includes(x[0]) && gId(x, typ)) ut.push(['utan', x[0], 'Inte ' + x[1].toLowerCase()]);
   return ut;
 }
-const filterPa = (typ) => aktiva(typ).length > 0 || !!F.sort;   // sorteringen har en egen knapp
+/* Det bortvalda räknas inte: då visas startsidan som vanligt, fast utan det. Sorteringen har en egen knapp. */
+const smalnar = (typ) => aktiva(typ).some((x) => x[0] !== 'utan'), filterPa = (typ) => smalnar(typ) || !!F.sort;
 /* Sorteringen läggs på TMDB:s urval. Titlar med mycket få röster hoppas över, annars
    hamnar en okänd film med en enda tia överst. smal = listan är redan filtrerad. */
 function sortPar(par, sort, typ, smal) {
@@ -927,7 +938,7 @@ function filterPar(typ) {
   if (F.ar) { const [a, b] = AR.find((x) => x[0] === F.ar)[2](); p[dag + '.gte'] = a + '-01-01'; p[dag + '.lte'] = b + '-12-31'; }
   if (F.sprak) p.with_original_language = 'sv';
   if (F.betyg) betygPar(p, Number(F.betyg));
-  return sortPar(p, F.sort, typ, aktiva(typ).length > 0);
+  return sortPar(p, F.sort, typ, smalnar(typ));
 }
 const barnSallas = (typ) => typ === 'tv' && !!F.barn && F.genrer.some((k) => gId(GENRER.find((x) => x[0] === k), typ));
 const imdbSallas = () => !!F.betyg && harImdb();
@@ -965,6 +976,7 @@ const BLANDAD = (typ, kalla) => typ === 'movie' && kalla === 'viaplay';
 /* Då stämmer inte TMDB:s antal heller. Bland Mina tjänster är de få, och tas bort när märket hämtas. */
 const OSAKER = (typ, kalla) => kalla === 'hyr' || BLANDAD(typ, kalla) || (typ === 'movie' && kalla === 'mina' && mina().includes('viaplay'));
 async function urval(typ, kalla, par, sida = 1) {
+  par = utanBort(typ, par);
   if (!BLANDAD(typ, kalla) || DEMO) return upptack(typ, kalla, par, sida);
   const n = (sida - 1) * 3, sidor = await Promise.all([1, 2, 3].map((i) => upptack(typ, kalla, par, n + i)));
   const alla = sidor.flatMap((j) => j.results || []);
@@ -1107,7 +1119,7 @@ async function ritaHem() {
     + '<div id="tips"></div><div class="slpar"><button class="slrad" data-gor="slumpsida">' + IK.tarning + '<span><b>Slumpa</b><small>Tre förslag</small></span></button>'
     /* Svajpa sparar i ens egen lista och behöver därför veta vem man är. */
     + (jagId() && !TVLAGE ? '<button class="slrad" data-gor="svajpsida">' + IK.svajp + '<span><b>Svajpa</b><small>Ett i taget</small></span></button>' : '') + '</div>';
-  for (const [k, namn] of RADER[TYP]) h += '<section class="sek" id="s-' + k + '"><div class="sek-h"><h2>' + namn + '</h2><button data-alla="' + k + '" aria-label="Visa alla: ' + namn + '">Visa alla</button></div><div class="rad" data-krav="' + esc(KALLA) + '" id="r-' + k + '">' + vantar(6) + '</div></section>';
+  for (const [k, namn] of raderNu()) h += '<section class="sek" id="s-' + k + '"><div class="sek-h"><h2>' + namn + '</h2><button data-alla="' + k + '" aria-label="Visa alla: ' + namn + '">Visa alla</button></div><div class="rad" data-krav="' + esc(KALLA) + '" id="r-' + k + '">' + vantar(6) + '</div></section>';
   hem.innerHTML = h; hero(); ritaTips();
   /* Raderna får komma klart även om man under tiden öppnat en titel, men inte om startsidan ritats om. */
   const plats = $('heroplats'); let trasiga = 0;
@@ -1124,7 +1136,7 @@ async function ritaHem() {
     });
   };
   const oga = new IntersectionObserver((l) => { for (const x of l) if (x.isIntersecting) { oga.unobserve(x.target); laddaRad(RADER[TYP].find((r) => 's-' + r[0] === x.target.id)); } }, { rootMargin:'500px' });
-  for (const [k] of RADER[TYP]) oga.observe($('s-' + k));
+  for (const [k] of raderNu()) oga.observe($('s-' + k));
 }
 /* Överst: en karusell med fem förslag. De byts varje dag, och det man själv har sett
    är inte med. Alla ska uppfylla valet av tjänst (se OGA ovan). */
@@ -1612,13 +1624,13 @@ function visaSvajpa() {
   ++tur;
   if (!jagId() || TVLAGE) { location.replace('#slumpa'); return; }
   $('topprad').innerHTML = ''; $('topp').hidden = true;
-  const nyckel = svNyckel();
+  const nyckel = svNyckel(), n = aktiva(SLUMP.typ, SLF).length;   // så många val är gjorda i filtret, som i Slumpa
   if (!SV || SV.nyckel !== nyckel) SV = { nyckel, ko:[], tagna:new Set(), forra:[], laddar:false, slut:false, fel:null };
   /* Det som sparats eller fått betyg på titelsidan är redan avgjort. */
   const har = new Set(listan()); SV.ko = SV.ko.filter((x) => !mittAv(x.k) && !har.has(x.k));
   const knapp = (vad, ikon, text) => '<button data-svajpa="' + vad + '" class="svb ' + vad + '"><i>' + ikon + '</i>' + text + '</button>';
   ovrig.innerHTML = '<section class="sv" aria-label="Svajpa"><div class="sv-in"><div class="svk" id="svk"></div>'
-    + '<div class="sv-topp"><button class="rund" data-gor="bak" aria-label="Tillbaka">' + IK.bak + '</button><button class="rund" data-gor="svangra" id="svangra" aria-label="Ångra det senaste" hidden>' + IK.angra + '</button><button class="rund" data-gor="svfilter" aria-label="Filter">' + IK.filter + '</button></div>'
+    + '<div class="sv-topp"><button class="rund" data-gor="bak" aria-label="Tillbaka">' + IK.bak + '</button><button class="rund" data-gor="svangra" id="svangra" aria-label="Ångra det senaste" hidden>' + IK.angra + '</button><button class="rund' + (n ? ' vald' : '') + '" data-gor="svfilter" aria-label="Filter' + (n ? ', ' + n + ' val gjorda' : '') + '">' + IK.filter + (n ? '<em>' + n + '</em>' : '') + '</button></div>'
     + '<div class="sv-ner">' + knapp('nej', IK.kryss, 'Inte nu') + knapp('sett', IK.bock, 'Redan sett') + knapp('ja', IK.spara, 'Vill se') + '</div><p class="dold" role="status" id="svnu"></p></div></section>';
   svRita();
 }
@@ -1886,11 +1898,10 @@ function valjFilter(s) {
   const F = filterNu();
   if (Array.isArray(F[f])) F[f] = F[f].includes(v) ? F[f].filter((x) => x !== v) : [...F[f], v];
   else F[f] = F[f] === v ? '' : v;
-  if (!paSlFilter()) return;
   /* Samma sak kan inte både vara vald och bortvald: det senaste trycket gäller. */
   if (f === 'utan' && F.utan.includes(v)) { if (v === 'barn') F.barn = ''; else F.genrer = F.genrer.filter((x) => x !== v); }
   if ((f === 'genrer' && F.genrer.includes(v)) || (f === 'barn' && F.barn)) F.utan = F.utan.filter((x) => x !== (f === 'barn' ? 'barn' : v));
-  slSparaUtan(); slGlom();
+  if (paSlFilter()) { slSparaUtan(); slGlom(); } else sparaUtan();
 }
 const filterVald = (f, v) => { const F = filterNu(); return Array.isArray(F[f]) ? F[f].includes(v) : (f === 'barn' && typNu() === 'tv' ? !!F.barn : F[f] === v); };
 /* En grupp med val. Används av filtret och av filtret i "Vad ska vi se?". */
@@ -1906,6 +1917,7 @@ function visaFilter() {
     + fgrupp('Tema', 'tema', TEMAN)
     + barnGrupp(film)
     + fgrupp('Genre', 'genrer', GENRER.filter((g) => gId(g, TYP)), 'Välj flera för att smalna av.')
+    + fgrupp('Ta inte med', 'utan', UTAN.filter((x) => gId(x, TYP)), 'Gäller också startsidans rader. Det du väljer bort är kvar nästa gång.')
     + (film ? fgrupp('Längd', 'langd', LANGD) : '') + fgrupp('Årtal', 'ar', AR)
     + betygGrupp()
     + merGrupp()
@@ -1938,7 +1950,7 @@ async function raknaFilter() {
   const jag = ++raknTur, k = $('fklar'); if (!k) return;
   k.textContent = 'Visa ' + (TYP === 'tv' ? 'serier' : 'filmer');
   if (OSAKER(TYP, KALLA) || barnSallas(TYP) || imdbSallas()) return;
-  try { const j = await upptack(TYP, KALLA, filterPar(TYP)); if (jag === raknTur && $('fklar')) $('fklar').textContent = j.total_results ? 'Visa ' + antalText(j, TYP, KALLA).toLowerCase() : 'Inga träffar'; } catch (e) {}
+  try { const j = await upptack(TYP, KALLA, utanBort(TYP, filterPar(TYP))); if (jag === raknTur && $('fklar')) $('fklar').textContent = j.total_results ? 'Visa ' + antalText(j, TYP, KALLA).toLowerCase() : 'Inga träffar'; } catch (e) {}
 }
 
 /* Min lista sparar bara typ och id ("m603", "t1399") – resten hämtas. */
@@ -2706,9 +2718,9 @@ document.addEventListener('click', (ev) => {
   }
   else if (d.gor === 'sokfrensa') { SOKF = SOKTOMT(); sokNu(SOKT); }
   else if (d.gor === 'allarensa') { const k = location.hash.slice(6), v = ALLAVAL[TYP + k]; v.genre = v.betyg = ''; visaAlla(k); }
-  else if (d.gor === 'hemrensa') { F = TOMT(); if (KALLA === 'hyr') sattKalla('allt'); visaHem(); }
+  else if (d.gor === 'hemrensa') { F = TOMT(); sparaUtan(); if (KALLA === 'hyr') sattKalla('allt'); visaHem(); }
   else if (d.gor === 'filterklar') { hemScroll = 0; bakat(); }
-  else if (d.gor === 'filterrensa') { F = TOMT(); visaFilter(); }
+  else if (d.gor === 'filterrensa') { F = TOMT(); sparaUtan(); visaFilter(); }
   else if (d.gor === 'bak') bakat();
   else if (d.gor === 'tipsa') oppnaTips();
   else if (d.gor === 'tipsstang') stangTipsark();
