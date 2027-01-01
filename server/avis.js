@@ -4,12 +4,14 @@
    - Ett nytt tips skickas direkt.
    - En gång om dagen, klockan 17, jämförs var de sparade titlarna går att se med hur det var
      förut. Har en titel kommit till en tjänst som personen har får hen veta det.
+   - Kan ingen av personens enheter ta emot väntar tipset i upp till två dygn, tills en enhet är på igen.
+     Android stänger av dem ibland, se avisTappad i film.js.
    - En enhet som just slagit på aviseringar får en första, så att man ser att det fungerar.
 
    Enheterna står i film_sedda_v2 som 'n<enhet>.<person>' : [[adress, nyckel, hemlighet], ändrad],
    eller 0 i stället för listan när det är avslaget. Det som ska kommas ihåg, och den privata
    nyckeln, ligger i mappen MINNE som bara bryggan ser. */
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { nyttNyckelpar, skicka } = require('./push.js'), { tjanst } = require('./tjanster.js');
 
 const MINNE = process.env.FILM_MINNE || '/minne', FIL = path.join(MINNE, 'avis.json');
@@ -57,22 +59,39 @@ function sparade(sedda, p) {
 
 const iKo = (rader, d) => { const t = Math.floor(Date.now() / 1000); for (const rad of rader || []) m.ko.push({ rad, t, d }); };
 
+/* Har mottagaren redan stängt tipset eller satt betyg efter att det kom? */
+const sett = (sedda, k, till, tid) => { const s = sedda['b' + k + '.' + till], b = sedda[k + '.' + till]; return !!(s && s[0] >= tid) || !!(b && Number(b[0]) > 0 && b[1] >= tid); };
 async function nyaTips(sedda, vilka, nyckel, nu) {
-  const fore = m.tips, tips = {};
+  const fore = m.tips, tips = {}, haft = new Set(Object.keys(sedda).map((n) => (/^n[a-z0-9]{8}\.([a-z0-9]+)$/.exec(n) || [])[1]));
   for (const n of Object.keys(sedda)) {
     const x = /^r([mt]\d+)\.([a-z0-9]+)$/.exec(n); if (!x || !Array.isArray(sedda[n][0])) continue;
     for (const y of sedda[n][0]) {
       if (!Array.isArray(y)) continue;
       const [till, tid, text] = y, k = x[1], marke = k + '.' + x[2] + '.' + till; tips[marke] = tid;
-      if (!fore || fore[marke] >= tid || tid < nu - 2 * DYGN || !vilka[till] || till === x[2]) continue;
-      const fran = sedda['p.' + x[2]], stangt = sedda['b' + k + '.' + till], b = sedda[k + '.' + till];
-      if (!fran || !fran[0] || (stangt && stangt[0] >= tid) || (b && Number(b[0]) > 0 && b[1] >= tid)) continue;
+      if (!fore || fore[marke] >= tid || tid < nu - 2 * DYGN || !(vilka[till] || haft.has(till)) || till === x[2]) continue;
+      const fran = sedda['p.' + x[2]];
+      if (!fran || !fran[0] || sett(sedda, k, till, tid)) continue;
       const t = await titel(nyckel, k);
-      iKo(vilka[till], { titel:fran[0] + ' tipsar dig' + (t.namn ? ' om ' + t.namn : ''), text:text ? '”' + text + '”' : 'Tryck för att läsa mer.', url:sidan(k), bild:t.bild, marke:'tips-' + k });
+      tillEnheter(vilka[till], till, { titel:fran[0] + ' tipsar dig' + (t.namn ? ' om ' + t.namn : ''), text:text ? '”' + text + '”' : 'Tryck för att läsa mer.', url:sidan(k), bild:t.bild, marke:'tips-' + k }, { k, tid, rad:n });
     }
   }
   /* En gammal sida kan skriva över raderna en stund. Det redan skickade glöms därför inte direkt. */
   m.tips = fore ? Object.fromEntries(Object.entries({ ...fore, ...tips }).filter(([x, t]) => x in tips || t > nu - 3 * DYGN)) : tips;
+}
+
+/* tips = { k, tid, rad } följer med, så att det går att vänta med det om ingen enhet svarar. */
+function tillEnheter(rader, till, d, tips) {
+  if (!rader) { m.vantar = [...m.vantar.filter((x) => x.till !== till || x.d.marke !== d.marke), { till, d, tips }].slice(-100); return; }
+  iKo(rader, d); for (const x of m.ko.slice(-rader.length)) Object.assign(x, { till, tips });
+}
+/* Det som väntat skickas när någon av personens enheter är på, om det fortfarande gäller. */
+function skickaVantande(sedda, vilka, nu) {
+  const l = m.vantar; m.vantar = [];
+  for (const x of l) {
+    const r = sedda[x.tips.rad], kvar = r && Array.isArray(r[0]) && r[0].some((y) => Array.isArray(y) && y[0] === x.till && y[1] === x.tips.tid);
+    if (!kvar || x.tips.tid < nu - 2 * DYGN || sett(sedda, x.tips.k, x.till, x.tips.tid)) continue;
+    tillEnheter(vilka[x.till], x.till, x.d, x.tips);
+  }
 }
 
 async function nyaPaTjanst(sedda, vilka, app, nyckel, dag, logga) {
@@ -103,14 +122,19 @@ async function nyaPaTjanst(sedda, vilka, app, nyckel, dag, logga) {
 
 /* Skickar det som står i kö. Ger raderna som inte längre går att nå. */
 async function skickaKon(sedda, nu, logga) {
-  const borta = new Set(), kvar = [], ko = m.ko; let antal = 0;
-  if (Date.now() < (m.paus || 0)) return [];
-  m.ko = []; m.paus = 0;
+  const borta = new Set(), kvar = [], ko = m.ko, framme = new Set(), missade = []; let antal = 0;
+  /* Ett tillfälligt fel pausar bara den enheten, så att de andra får sina direkt. */
+  const paus = m.paus = Object.fromEntries(Object.entries(Object(m.paus)).filter(([, t]) => t > Date.now()));
+  m.ko = [];
   for (const x of ko) {
-    const s = sedda[x.rad]; if (!s || !Array.isArray(s[0]) || borta.has(x.rad) || x.t < nu - 2 * DYGN) continue;
+    const s = sedda[x.rad]; if (x.t < nu - 2 * DYGN) continue;
+    if (!s || !Array.isArray(s[0]) || borta.has(x.rad)) { missade.push(x); continue; }
+    if (paus[x.rad]) { kvar.push(x); framme.add(x.till + x.d.marke); continue; }
     let r; try { r = await skicka(m.nycklar, s[0], x.d); } catch (e) { r = 'fel ' + (e.cause && e.cause.code || e.name); }
-    if (r === 'ok') antal++; else if (r === 'borta') borta.add(x.rad); else { kvar.push(x); m.paus = Date.now() + PAUS; logga('avisering: ' + r + ', försöker igen senare'); }
+    if (r === 'ok') { antal++; framme.add(x.till + x.d.marke); logga('skickad till ' + x.rad + ': ' + x.d.marke); } else if (r === 'borta') { borta.add(x.rad); missade.push(x); logga('enheten ' + x.rad + ' tar inte emot längre, ' + x.d.marke + ' gick inte fram'); } else { kvar.push(x); paus[x.rad] = Date.now() + PAUS; framme.add(x.till + x.d.marke); logga('avisering till ' + x.rad + ': ' + r + ', försöker igen senare'); }
   }
+  /* Kom tipset fram till en annan av personens enheter behöver det inte vänta. */
+  for (const x of missade) if (x.tips && !framme.has(x.till + x.d.marke)) tillEnheter(null, x.till, x.d, x.tips);
   m.ko = [...kvar, ...m.ko].slice(-200); if (antal) logga(antal + (antal === 1 ? ' avisering skickad' : ' aviseringar skickade'));
   return [...borta].map((n) => [n, JSON.stringify(sedda[n][0])]);
 }
@@ -119,9 +143,15 @@ async function skickaKon(sedda, nu, logga) {
 async function kor(sedda, inbjudan, app, logga) {
   if (!m) return [];
   const nu = Math.floor(Date.now() / 1000), vilka = enheter(sedda, inbjudan), nyckel = (app.nyckel && app.nyckel.v) || '';
-  m.ko = m.ko || []; m.utbud = m.utbud || {}; m.halsad = m.halsad || [];
+  m.ko = m.ko || []; m.vantar = m.vantar || []; m.utbud = m.utbud || {}; m.halsad = m.halsad || [];
   m.halsad = m.halsad.filter((n) => !sedda[n] || Array.isArray(sedda[n][0]));
-  for (const n of Object.values(vilka).flat()) if (!m.halsad.includes(n)) { m.halsad.push(n); iKo([n], { titel:'Aviseringarna är på', text:'Du får veta när någon tipsar dig, och när något du har sparat kommer till en av dina tjänster.', url:'#', marke:'pa' }); }
+  /* Så att det går att följa i efterhand varför någon inte fått en avisering. Aldrig adressen, bara ett märke av den. */
+  const nya = Object.fromEntries(Object.values(vilka).flat().map((n) => [n, crypto.createHash('sha256').update(sedda[n][0][0]).digest('hex').slice(0, 6)]));
+  if (m.enheter) for (const n of new Set([...Object.keys(m.enheter), ...Object.keys(nya)])) if (m.enheter[n] !== nya[n]) logga('enheten ' + n + (!nya[n] ? ' är av' : m.enheter[n] ? ' har ny adress' : ' är på'));
+  m.enheter = nya;
+  /* Hälsningen behövs inte när ett tips som väntat kommer i stället. */
+  const fore = m.ko.length; skickaVantande(sedda, vilka, nu); const fick = new Set(m.ko.slice(fore).map((x) => x.rad));
+  for (const n of Object.values(vilka).flat()) if (!m.halsad.includes(n)) { m.halsad.push(n); if (!fick.has(n)) iKo([n], { titel:'Aviseringarna är på', text:'Du får veta när någon tipsar dig, och när något du har sparat kommer till en av dina tjänster.', url:'#', marke:'pa' }); }
   await nyaTips(sedda, vilka, nyckel, nu);
   const d = new Date(), idag = d.toLocaleDateString('sv-SE', { timeZone:'Europe/Stockholm' }), timme = Number(d.toLocaleTimeString('sv-SE', { timeZone:'Europe/Stockholm', hour:'2-digit' }).slice(0, 2));
   if (nyckel && m.dag !== idag && timme >= TIMME && Date.now() >= (m.igen || 0)) {

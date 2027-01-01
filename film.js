@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.16.0';
+const FILM_VERSION = 'v1.17.0';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -2503,7 +2503,8 @@ function sattPushnyckel(n) {
   PUSHNYCKEL = n; lsSet(PUSHSPAR, n); setTimeout(ritaAvis, 0);
 }
 /* Väggplattan och tv:n är allas och ska inte ha några. */
-const avisPlats = () => !DEMO && !TVLAGE && Q.get('vagg') !== '1' && self === top && !!PUSHNYCKEL && !!jagId();
+const AVISRAM = Q.get('avis') === '1' && self !== top;   // se avisvakt.js
+const avisPlats = () => !DEMO && !TVLAGE && Q.get('vagg') !== '1' && (self === top || AVISRAM) && !!PUSHNYCKEL && !!jagId();
 const avisKan = () => 'serviceWorker' in navigator && 'PushManager' in window && typeof Notification !== 'undefined' && isSecureContext;
 /* På Android gäller tillåtelsen hela domänen och tas från den app som öppnades senast. Installeras Film & Serier,
    eller öppnas en annan app härifrån som inte får avisera, nollställs den och prenumerationen dör, utan att någon
@@ -2535,16 +2536,21 @@ async function avisTeckna(ny) {
   if (!p) p = await r.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:nyckel });
   const j = p.toJSON(), v = [j.endpoint, j.keys.p256dh.replace(/=+$/, ''), j.keys.auth.replace(/=+$/, '')];
   if (!AVIS.id) sparaAvis({ id:[...crypto.getRandomValues(new Uint8Array(8))].map((x) => (x % 36).toString(36)).join('') });
-  avisSkriv(v);
-  /* Den som öppnat den nya adressen ska få allt därifrån, inte också från den gamla. */
-  for (const x of await navigator.serviceWorker.getRegistrations()) if (!GAMMAL && GAMMALAVIS.test(x.scope)) { const q = await x.pushManager.getSubscription(); if (q) await q.unsubscribe(); await x.unregister(); }
+  const bytt = avisSkriv(v);
+  /* Den som öppnat den nya adressen ska få allt därifrån, inte också från den gamla. Den gamla stängs först när den nya har
+     kommit fram: stängdes appen dessförinnan skickade minidatorn till en död adress tills appen öppnades igen (v1.17.0). */
+  const gamla = GAMMAL ? [] : (await navigator.serviceWorker.getRegistrations()).filter((x) => GAMMALAVIS.test(x.scope));
+  if (bytt || gamla.length) await synka();
+  if (gamla.length && SPARLAGE !== 'homey') return;
+  for (const x of gamla) { const q = await x.pushManager.getSubscription(); if (q) await q.unsubscribe(); await x.unregister(); }
 }
 /* v = adressen eller 0. Har enheten bytt person ska den förra inte få något hit, och står samma
    adress på två rader kommer allt dubbelt. */
 function avisSkriv(v) {
   const rad = avisRad(), l = seddData(), andra = Object.keys(l).filter((n) => /^n[a-z0-9]{8}\./.test(n) && n !== rad && l[n][0] && (n.startsWith('n' + AVIS.id + '.') || (v && l[n][0][0] === v[0])));
-  if (!andra.length && JSON.stringify((l[rad] || [0])[0]) === JSON.stringify(v)) return;
+  if (!andra.length && JSON.stringify((l[rad] || [0])[0]) === JSON.stringify(v)) return false;
   andraSedda((alla, nu) => { const satt_ = (n, x) => { alla[n] = [x, Math.max(nu, alla[n] ? alla[n][1] + 1 : 0)]; }; andra.forEach((n) => satt_(n, 0)); if (jagId()) satt_(rad, v); });
+  return true;
 }
 async function avisPa() {
   if (avisJobb) return; avisJobb = true; avisFel = ''; let gick = false;
@@ -2849,5 +2855,6 @@ function demoPriser(typ, id) {
 try { history.scrollRestoration = 'manual'; } catch (e) {}
 /* Startsidan och listorna ritas om när något nytt kom, en öppen titel bara delvis. */
 function efterSynk(nytt) { forstaSynk = true; if (nytt) { UTBUD = val('nyckel') ? UTBUD : null; HEMMARKE = ''; if (!hem.hidden || location.hash === '#tjanster' || location.hash === '#installningar' || location.hash === '#minlista' || location.hash === '#sedda' || location.hash === '#slumpa') visa_(); else { ritaVem(); fyllTipsrad(); } } avisKolla().then(avisFraga); }
-visa_();
-synka().then(efterSynk);
+/* En annan av våra appar laddar sidan osynligt för att teckna prenumerationen på nytt (avisvakt.js). Då ritas inget. */
+if (AVISRAM) synka().then(avisKolla).then(synka).catch(() => {}).then(() => avisKan() ? avisFinns() : false).then((ja) => parent.postMessage({ filmAvis:!!ja }, location.origin));
+else { visa_(); synka().then(efterSynk); }
