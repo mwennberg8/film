@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.12.1';
+const FILM_VERSION = 'v1.12.2';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -655,9 +655,10 @@ const kr = (p) => (p && p.pris ? p.pris.toLocaleString('sv-SE', { minimumFractio
 /* ===================== Tjänsternas egna appar =====================
    TV4, SVT och Viaplay finns inte hos Movie of the Night. Deras titlar ligger i
    lankar/*.json (se lankar/hamta.js) och hittas på namnet, som det står i adressen. */
-const LANKLISTOR = {}, LISTADE = ['tv4', 'svt', 'viaplay'];
+const LANKLISTOR = {}, LISTADE = ['tv4', 'svt', 'viaplay', 'prime', 'primebutik'], LISTFIL = { primebutik:'prime' };
 function lanklista(k) {
   if (DEMO) return Promise.resolve();
+  if (LISTFIL[k]) return lanklista(LISTFIL[k]).then(() => { if (LANKLISTOR[LISTFIL[k]]) LANKLISTOR[k] = LANKLISTOR[LISTFIL[k]]; });
   return LANKLISTOR[k] || (LANKLISTOR[k] = fetch(ADRESS + 'lankar/' + k + '.json').then((r) => { if (!r.ok) throw new Error('lankar'); return r.json(); }).then((l) => {
     for (const n of Object.keys(l)) l[n] = Array.isArray(l[n]) ? new Set(l[n]) : new Map(Object.entries(l[n]));
     LANKLISTOR[k].l = l;
@@ -674,7 +675,7 @@ function adressnamn(namn) {
 }
 /* Titelns egen sida hos tjänsten, eller '' när den inte går att hitta säkert. */
 function egenSida(k, om, butik) {
-  const l = LANKLISTOR[k] && LANKLISTOR[k].l; if (!l || !om) return '';
+  const l = LANKLISTOR[k] && LANKLISTOR[k].l; if (!l || !om || PRIME.test(k)) return '';
   const namn = adressnamn(om.namn), i = (x) => namn.find((n) => x.has(n));
   if (k === 'tv4') { const n = i(l.id); return n ? 'https://www.tv4play.se/program/' + l.id.get(n) + '/' + n : ''; }
   if (k === 'svt') {
@@ -687,17 +688,26 @@ function egenSida(k, om, butik) {
   }
   return '';
 }
-/* Adressen så som tjänstens app känner igen den. SkyShowtimes app tar bara emot /watch/,
-   och Prime Videos app primevideo.com men inte amazon.com. */
-const appadress = (u) => u.replace(/^(https:\/\/www\.skyshowtime\.com)\/[a-z]{2}\/stream\//, '$1/watch/asset/')
-  .replace(/^https:\/\/www\.amazon\.[a-z.]+\/gp\/video\/detail\//, 'https://www.primevideo.com/detail/');
+/* Prime Videos app öppnar bara app.primevideo.com, med Primes egen kod för titeln (gti), så som Primes
+   egen sida gör i "Öppna i appen". Koden står i Movie of the Nights länk eller i lankar/prime.json (från
+   Wikidata). Annars används numret ur länken, som Primes webb godtar på samma plats. */
+const PRIME = /^prime/;
+function primeAdress(u, om) {
+  const gti = (/[?&]gti=(amzn1\.dv\.gti\.[0-9a-f-]{36})/.exec(u) || [])[1], l = LANKLISTOR.prime && LANKLISTOR.prime.l;
+  const h = !gti && l && om && l[om.typ === 'movie' ? 'film' : 'serie'].get(String(om.id));
+  const nr = (/\/(?:detail|dp)\/(?:[^/?#]+\/)?([A-Z0-9]{10,26})(?=[/?#]|$)/.exec(u) || [])[1];
+  const kod = gti || (h ? 'amzn1.dv.gti.' + h.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5') : '');
+  return kod || nr ? 'https://app.primevideo.com/detail?' + (!kod && nr.length === 10 ? 'asin=' : 'gti=') + (kod || nr) : '';
+}
+/* Adressen så som tjänstens app känner igen den. SkyShowtimes app tar bara emot /watch/. */
+const appadress = (u) => u.replace(/^(https:\/\/www\.skyshowtime\.com)\/[a-z]{2}\/stream\//, '$1/watch/asset/');
 const TELEFON_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const ANDROID = /Android/.test(navigator.userAgent);
 /* En länk till en tjänst. På Android pekar den på appen, och webbläsaren tar själv
    webbsidan när appen saknas eller inte tar emot adressen. Den får inte ha target=_blank,
    då blir en tom flik kvar. På iPhone öppnar vanliga länkar appen. */
-function utlank(u, app) {
-  const a = app ? appadress(u) : u;
+function utlank(u, app, iApp) {
+  const a = app ? iApp || appadress(u) : u;
   if (!ANDROID || TVLAGE || !app) return 'target="_blank" rel="noopener" href="' + esc(TVLAGE || TELEFON_IOS ? a : u) + '"';
   return 'href="' + esc('intent://' + a.replace(/^https:\/\//, '').replace(/#.*/, '') + '#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=' + app + ';S.browser_fallback_url=' + encodeURIComponent(u) + ';end') + '"';
 }
@@ -2135,11 +2145,11 @@ const tid = (m) => (m >= 60 ? Math.floor(m / 60) + ' tim' + (m % 60 ? ' ' + (m %
    Ingår den redan ligger hyra, köp och andra tjänster hopfällda under. */
 function valrad(x, pris, titel, e, not, om) {
   const c = TJ[x.k], p = (n) => (pris && pris[n + ':' + x.k]) || null, hyr = x.hyr && p('rent'), kop = x.kop && p('buy'), flat = !x.hyr && !x.kop && p('flat');
-  const direkt = [flat, hyr, kop].map((y) => y && y.lank).find(Boolean) || egenSida(x.k, om, x.hyr || x.kop), sok = c && c.sok ? c.sok + encodeURIComponent(titel) : '', lank = direkt || sok || e.lank;
+  const hittad = [flat, hyr, kop].map((y) => y && y.lank).find(Boolean) || '', prime = PRIME.test(x.k) ? primeAdress(hittad, om) : '', direkt = hittad || prime || egenSida(x.k, om, x.hyr || x.kop), sok = c && c.sok ? c.sok + encodeURIComponent(titel) : '', lank = direkt || sok || e.lank;
   const belopp = [kr(hyr) && '<b>Hyr ' + esc(kr(hyr)) + '</b>', kr(kop) && (kr(hyr) ? '<small>Köp ' + esc(kr(kop)) + '</small>' : '<b>Köp ' + esc(kr(kop)) + '</b>')].filter(Boolean).join('');
   const under = [not, x.kanal && 'Tillägg i Prime Video', c && c.villkor, x.kop && !x.hyr && e.hyr.length && !kr(kop) && 'Bara köp', !TVLAGE && !direkt && !sok && e.lank && 'Länk via TMDB'].filter(Boolean).join(' · ');
   const inne = logga(x) + '<span><b>' + esc(x.namn.replace(' (butiken)', '')) + '</b>' + (under ? '<small>' + esc(under) + '</small>' : '') + '</span>' + (belopp ? '<span class="pris">' + belopp + '</span>' : '') + (lank ? IK.ut : '');
-  return lank ? '<a class="val" data-tjanst="' + esc(x.k) + '" ' + utlank(lank, (direkt || sok) && c && c.app) + '>' + inne + '</a>' : '<div class="val">' + inne + '</div>';
+  return lank ? '<a class="val" data-tjanst="' + esc(x.k) + '" ' + utlank(lank, (direkt || sok) && c && c.app, prime || (PRIME.test(x.k) && (ANDROID || TVLAGE) ? 'https://app.primevideo.com/' : '')) + '>' + inne + '</a>' : '<div class="val">' + inne + '</div>';
 }
 function varFinns(e, titel, pris, om) {
   /* På tv:n står trailern som en knapp bredvid tjänsterna. */
@@ -2188,7 +2198,7 @@ async function visaTitel(typ, id) {
   const uppg = [[typ === 'movie' ? 'Regi' : 'Skapad av', regi], ['Med', roller], ['Originaltitel', orig !== titel ? orig : '']].filter((x) => x[1]);
   document.title = titel + ' – ' + APPNAMN;
   let pris = null;
-  const om = { typ, namn:[titel, orig], ar:Number(arAv(t)) || 0, trailer:TVLAGE && trailer ? trailer.key : '' };
+  const om = { typ, id, namn:[titel, orig], ar:Number(arAv(t)) || 0, trailer:TVLAGE && trailer ? trailer.key : '' };
   /* Ritas om när priserna kommer, och när man byter person och därmed tjänster. */
   ritaVagar = () => {
     const v = $('vagar'); if (jag !== tur || !v) return;

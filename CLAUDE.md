@@ -34,6 +34,7 @@ Höj `versionCode` när appen byggs om. Prova allt nytt också med `?tv=1` i 960
 
 **Länkar till tjänsterna** (sedan v1.6.0): på Android pekar de på tjänstens egen app (`app` i `TJANSTER`, `utlank`), med webbsidan
 som reserv. TV4, SVT och Viaplay slås upp i `lankar/*.json`, som `.github/workflows/lankar.yml` hämtar på nytt varje måndag.
+Prime-appen öppnar bara `app.primevideo.com/detail?gti=…` (`primeAdress`), koderna ligger i `lankar/prime.json`.
 
 ## Adresserna
 
