@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.21.1';
+const FILM_VERSION = 'v1.21.2';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -1898,9 +1898,10 @@ function hemKnappar() {
   const n = valda().length;
   return '<div class="hemval"><button class="chip' + (n ? ' vald' : '') + '" data-gor="filter" aria-label="Filter' + (n ? ', ' + n + ' val gjorda' : '') + '">' + IK.filter + '<span>Filter</span>' + (n ? '<em>' + n + '</em>' : '') + '</button>' + sortVal('hem', F.sort) + '</div>';
 }
+/* Vad som är valt. Det rensas i filtret, inte här. */
 function valdaRad() {
   const l = [...valda(), ...(F.sort ? [SORT.find((x) => x[0] === F.sort)[1]] : [])];
-  return l.length ? '<div class="valda"><p>' + l.map(esc).join(' · ') + '</p><button class="lank" data-gor="hemrensa">Rensa</button></div>' : '';
+  return l.length ? '<div class="valda"><p>' + l.map(esc).join(' · ') + '</p></div>' : '';
 }
 /* Bara märkena ändras – sidan ritas inte om, så att man står kvar där man är. */
 let markTid = 0;
@@ -2897,9 +2898,8 @@ document.addEventListener('click', (ev) => {
   }
   else if (d.gor === 'sokfrensa') { SOKF = SOKTOMT(); sokNu(SOKT); }
   else if (d.gor === 'allarensa') { const k = location.hash.slice(6), v = ALLAVAL[TYP + k]; v.genre = v.betyg = ''; visaAlla(k); }
-  else if (d.gor === 'hemrensa') { F = TOMT(); sparaUtan(); if (KALLA === 'hyr') sattKalla('allt'); visaHem(); }
   else if (d.gor === 'filterklar') { hemScroll = 0; bakat(); }
-  else if (d.gor === 'filterrensa') { F = TOMT(); sparaUtan(); visaFilter(); }
+  else if (d.gor === 'filterrensa') { F = TOMT(); sparaUtan(); if (KALLA === 'hyr') sattKalla('allt'); visaFilter(); }
   else if (d.gor === 'bak') bakat();
   else if (d.gor === 'tipsa') oppnaTips();
   else if (d.gor === 'tipsstang') stangTipsark();
