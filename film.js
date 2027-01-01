@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.15.0';
+const FILM_VERSION = 'v1.16.0';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -58,6 +58,7 @@ const IK = {
   rutor:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.800"/></svg>',
   klocka:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500h4"/></svg>',
   tv:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M8.5 20.5h7"/></svg>',
+  dold:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M9.500 5.700A9.500 9.500 0 0 1 12 5.400c5 0 8 4 9 6.600a12 12 0 0 1-2.500 3.700M6.300 7.500A12.500 12.500 0 0 0 3 12c1 2.600 4 6.600 9 6.600a9.300 9.300 0 0 0 4-.9"/></svg>',
   kryss:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>',
   ut:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 17 7M9 7h8v8"/></svg>',
   spela:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5Z"/></svg>',
@@ -122,11 +123,22 @@ function satt(f, v) {
 let DEMO = Q.get('demo') === '1';
 const DEMOVAL = { mina:null, lista:[] };
 const mitt = (f) => (DEMO ? (f in DEMOVAL ? DEMOVAL[f] : FALT[f]) : val(f));
-const mina = () => { const id = jagId(), r = id && seddData()['j.' + id]; return r && Array.isArray(r[0]) ? r[0] : mitt('mina') || []; };
+const radMina = () => { const id = jagId(), r = id && seddData()['j.' + id]; return r && Array.isArray(r[0]) ? r[0] : mitt('mina') || []; };
+/* I samma rad ligger det man har ändrat om vad som är dolt: 'd:<k>' = dold, 'v:<k>' = visas fast den är dold från början. */
+const arDoldval = (k) => /^[dv]:/.test(k), mina = () => radMina().filter((k) => !arDoldval(k));
+const DOLDSTD = ['p283'];   // Crunchyroll
+/* Dolda tjänster. En man har valt under "Vilka har du?" är aldrig dold. */
+function dolda() {
+  const l = radMina(), d = new Set(DOLDSTD.filter((k) => !l.includes('v:' + k)));
+  for (const k of l) if (k.startsWith('d:')) d.add(k.slice(2));
+  for (const k of l) d.delete(k);
+  return d;
+}
+function sattDold(k, pa) { sattMina([...radMina().filter((x) => x !== 'd:' + k && x !== 'v:' + k), ...(pa !== DOLDSTD.includes(k) ? [(pa ? 'd:' : 'v:') + k] : [])]); }
 
 /* Egna betyg, sparade titlar och valda tjänster, per person. En platt lista, tiderna i sekunder:
      'p.x7k2'    : [namn, ändrat]          personen, namn '' = borttagen
-     'j.x7k2'    : [[tjänster], ändrat]    saknas den gäller de gemensamma (mina ovan)
+     'j.x7k2'    : [[tjänster], ändrat]    saknas den gäller de gemensamma (radMina ovan)
      'm603.x7k2' : [betyg, ändrat, sedd]   betyg 0 = borttaget
      'sm603.x7k2': [1, ändrat, sparad]     i personens lista Sparade, 0 = borttagen
      'nab12cd34.x7k2': [[adress, nyckel, hemlighet], ändrat]   en enhet med aviseringar, 0 = av
@@ -454,7 +466,7 @@ async function kopplaTv(b) {
   const m = TVLANK.exec(location.hash), p = b.closest('.kort').querySelector('p'); if (!m) return;
   b.disabled = true; p.textContent = 'Kopplar tv:n…';
   const fel = (t) => { b.disabled = false; b.textContent = 'Försök igen'; p.textContent = t; };
-  andraSedda((l, nu) => { if (!l['p.' + TVID] || !l['p.' + TVID][0]) l['p.' + TVID] = ['Tv', l['p.' + TVID] ? Math.max(nu, l['p.' + TVID][1] + 1) : nu]; if (!l['j.' + TVID]) l['j.' + TVID] = [mina(), nu]; });
+  andraSedda((l, nu) => { if (!l['p.' + TVID] || !l['p.' + TVID][0]) l['p.' + TVID] = ['Tv', l['p.' + TVID] ? Math.max(nu, l['p.' + TVID][1] + 1) : nu]; if (!l['j.' + TVID]) l['j.' + TVID] = [radMina(), nu]; });
   const x = INBJ[TVID]; if (!(x && x[2]) && !await nyLank(TVID)) { fel('Homey svarar inte. Försök igen om en stund.'); return; }
   const skicka = (extra) => { const ctl = new AbortController(); setTimeout(() => ctl.abort(), 60000);   // Chrome kan stå och vänta på Tillåt
     return fetch('http://' + m[1] + ':' + m[2] + '/koppla?k=' + m[3], { method:'POST', cache:'no-store', signal:ctl.signal, body:JSON.stringify({ a:BJUDADRESS, k:INBJ[TVID][0] }), ...extra }); };
@@ -599,6 +611,12 @@ function erbjudanden(wp) {
   const betalt = abo.filter((a) => !gratis.some((g) => g.k === a.k)), har = betalt.filter((a) => m.includes(a.k));
   const ovriga = betalt.filter((a) => !m.includes(a.k) && !har.some((h) => platt(h.namn) === platt(a.namn)));
   return { lank:/^https:\/\//.test(se.link || '') ? se.link : '', mina:utanKanaler(har, har), andra:utanKanaler(ovriga, ovriga), gratis, hyr:rader('rent'), kop:rader('buy') };
+}
+/* Finns titeln bara på tjänster man har dolt? Kanalen hos Amazon räknas som samma tjänst. */
+function baraDold(e) {
+  const d = dolda(), alla = [...e.andra, ...e.gratis, ...e.hyr, ...e.kop]; if (!d.size || e.mina.length || !alla.length) return false;
+  const namn = new Set([...d].map((k) => platt(tjNamn(k)))); if (DOLDSTD.some((k) => d.has(k))) namn.add('crunchyroll');
+  return alla.every((x) => d.has(x.k) || namn.has(platt(x.namn)));
 }
 function dom(e) {
   if (e.mina.length) return { typ:'ingar', t:e.mina[0], kort:'Ingår' };
@@ -949,6 +967,23 @@ async function urval(typ, kalla, par, sida = 1) {
   const ok = await Promise.all(alla.map((t) => tmdb(typ + '/' + t.id + '/watch/providers').then((w) => uppfyller(kalla, erbjudanden(w)), () => false)));
   return { results:alla.filter((t, i) => ok[i]), total_pages:Math.ceil((sidor[0].total_pages || 0) / 3) };
 }
+/* Det som inte ska vara med tas bort innan listan ritas, så att inget försvinner medan man tittar. */
+const behoverSallas = (krav) => krav !== 'allt' || dolda().size > 0;
+async function utanFel(l, typ, krav) {
+  if (!behoverSallas(krav)) return l;
+  const ok = await Promise.all(l.map((t) => tmdb(typAv(t, typ) + '/' + t.id + '/watch/providers').then((w) => uppfyller(krav, erbjudanden(w)), () => true)));
+  return l.filter((t, i) => ok[i]);
+}
+/* En rad på startsidan. Är många dolda hämtas en sida till. */
+async function radTitlar(typ, krav, par) {
+  const ut = [], sedda = new Set();
+  for (let n = 1; n <= 3; n++) {
+    const j = await urval(typ, krav, par, n);
+    ut.push(...await utanFel((j.results || []).filter((t) => !sedda.has(t.id) && sedda.add(t.id)), typ, krav));
+    if (ut.length >= 12 || n >= (j.total_pages || 1)) break;
+  }
+  return ut;
+}
 const titelAv = (t) => t.title || t.name || 'Utan titel';
 const arAv = (t) => String(t.release_date || t.first_air_date || '').slice(0, 4);
 const typAv = (t, reserv) => (t.media_type === 'tv' || t.media_type === 'movie' ? t.media_type : reserv);
@@ -983,7 +1018,7 @@ async function markera(el) {
   try {
     const wp = await tmdb(el.dataset.dom + '/watch/providers');
     const e = erbjudanden(wp), rad = el.closest('[data-krav]'), krav = rad ? rad.dataset.krav : 'allt';
-    if (!uppfyller(krav, e)) { el.remove(); return; }
+    if (rad && !uppfyller(krav, e)) { el.remove(); return; }
     const d = domFor(krav, e);
     const s = document.createElement('span'); s.className = 'dom ' + d.typ;
     s.innerHTML = (d.t ? logga(d.t) : '<i></i>') + esc(d.kort);
@@ -992,7 +1027,9 @@ async function markera(el) {
     el.querySelector('.affisch').append(s);
   } catch (e) { /* utan märke – titeln går att öppna ändå */ }
 }
+/* Urvalet på startsidan och i listorna. Det man själv sparat, betygsatt eller sökt fram visas alltid. */
 function uppfyller(krav, e) {
+  if ((krav === 'allt' || krav === 'hyr') && baraDold(e)) return false;
   if (krav === 'allt') return true;
   if (krav === 'hyr') return e.hyr.length > 0 || e.kop.length > 0;
   if (krav === 'mina') return e.mina.length > 0 || e.gratis.some((x) => mina().includes(x.k));
@@ -1030,7 +1067,7 @@ function felruta(e, igen) {
 function visaHem() {
   topp(APPNAMN);
   if (!DEMO && !val('nyckel')) { visaStart(); return; }
-  const marke = [DEMO, TYP, KALLA, JSON.stringify(F), mina().join(), !!jagId(), idag()].join('|');
+  const marke = [DEMO, TYP, KALLA, JSON.stringify(F), radMina().join(), !!jagId(), idag()].join('|');
   if (HEMMARKE === marke) { rensaHero(); ritaTips(); return; }
   HEMMARKE = marke;
   ritaHem();
@@ -1072,9 +1109,8 @@ async function ritaHem() {
   const plats = $('heroplats'); let trasiga = 0;
   /* En rad hämtas först när den närmar sig skärmen. */
   const laddaRad = ([k, , par]) => {
-    urval(TYP, KALLA, par()).then((j) => {
+    radTitlar(TYP, KALLA, par()).then((l) => {
       if (!plats.isConnected || !$('r-' + k)) return;
-      let l = j.results || [];
       if (!l.length) { $('s-' + k).remove(); if (!hem.querySelector('.sek') && !$('heroplats').querySelector('a')) $('heroplats').innerHTML = '<div class="tom"><b>Inget hittades</b>Filmdatabasen har inga titlar för det här valet just nu.</div>'; return; }
       $('r-' + k).innerHTML = l.map((t) => kort(t, TYP)).join('') + (TVLAGE ? '<button class="tit tvalla" data-alla="' + k + '"><span class="affisch">' + IK.fram + 'Visa alla</span></button>' : ''); bevaka($('r-' + k));
     }).catch((e) => {
@@ -1560,7 +1596,7 @@ let SV = null, svFilter = false;   // svFilter = filtret öppnades härifrån
 const SVNEJ = 'film_svajpnej', SVNEJDAGAR = 7;
 const svNej = () => { const l = DEMO ? {} : lsGet(SVNEJ, {}) || {}, nu = dagNr(); return Object.fromEntries(Object.entries(l).filter((x) => nu - x[1] < SVNEJDAGAR)); };
 const svSattNej = (k, pa) => { if (DEMO) return; const l = svNej(); if (pa) l[k] = dagNr(); else delete l[k]; lsSet(SVNEJ, l); };
-const svNyckel = () => JSON.stringify([DEMO, jagId(), SLUMP.typ, slKalla(), tittar(), SLF, mina()]);
+const svNyckel = () => JSON.stringify([DEMO, jagId(), SLUMP.typ, slKalla(), tittar(), SLF, radMina()]);
 function visaSvajpa() {
   ++tur;
   if (!jagId() || TVLAGE) { location.replace('#slumpa'); return; }
@@ -1739,7 +1775,7 @@ function galleri(rot, typ, krav, par, { salla, antal, betyg, valt } = {}) {
   const borta = () => !rot.isConnected && !(LAMNAD && LAMNAD.dom && LAMNAD.dom.contains(rot));
   rot.innerHTML = '<div class="galler" data-krav="' + esc(krav) + '">' + vantar(12) + '</div><div style="height:60px"></div>';
   const ruta = rot.firstChild, slut = rot.lastChild;
-  let sida = 0, sidor = 1, haller = false, visade = 0; const sedda = new Set();
+  let sida = 0, sidor = 1, haller = false, visade = 0, sallat = false; const sedda = new Set();
   /* Högst betyg med IMDb: TMDB kan bara ge sin egen ordning. Titlarna hålls därför
      kvar tills TMDB:s lista kommit ner till samma betyg, så att nästan alla hamnar
      rätt direkt. Den som ändå kommer sent läggs in på sin plats, men aldrig bland det som
@@ -1763,8 +1799,8 @@ function galleri(rot, typ, krav, par, { salla, antal, betyg, valt } = {}) {
       const j = await urval(typ, krav, par, sida + 1); if (borta()) return;
       let l = (j.results || []).filter((t) => !sedda.has(t.id) && sedda.add(t.id));
       if (salla) { const ok = await Promise.all(l.map(salla)); if (borta()) return; l = l.filter((t, i) => ok[i]); }
-      /* Det som inte finns på den valda tjänsten tas bort innan det visas, inte när man rullat dit. */
-      if (krav !== 'allt') { const ok = await Promise.all(l.map((t) => tmdb(typ + '/' + t.id + '/watch/providers').then((w) => uppfyller(krav, erbjudanden(w)), () => true))); if (borta()) return; l = l.filter((t, i) => ok[i]); }
+      /* Det som är dolt, eller inte finns på den valda tjänsten, tas bort innan det visas, inte när man rullat dit. */
+      const fore = l.length; l = await utanFel(l, typ, krav); if (borta()) return; if (l.length < fore) sallat = true;
       sida++; sidor = Math.min(j.total_pages || 1, 25);
       let nya = l;
       if (iOrdning) {
@@ -1776,7 +1812,7 @@ function galleri(rot, typ, krav, par, { salla, antal, betyg, valt } = {}) {
         if (!visade && nya.length < 18 && sida < sidor && sida < 5) { ko.push(...nya); nya = []; }
       }
       /* Platshållarna står kvar tills det finns något att visa – med ett strängt betyg kan de första sidorna vara tomma. */
-      if (!visade && nya.length) { ruta.innerHTML = ''; if (antal) antal.textContent = antalText(j, typ, krav); }
+      if (!visade && nya.length) { ruta.innerHTML = ''; if (antal) antal.textContent = antalText(j, typ, krav, sallat); }
       visade += nya.length;
       if (iOrdning) laggIn(nya); else ruta.insertAdjacentHTML('beforeend', nya.map((t) => kort(t, typ, betyg)).join(''));
       bevaka(ruta);
@@ -1794,8 +1830,8 @@ function galleri(rot, typ, krav, par, { salla, antal, betyg, valt } = {}) {
   mer();
 }
 /* Antalet är säkert bara när TMDB har gjort hela urvalet. */
-function antalText(j, typ, krav) {
-  if (OSAKER(typ, krav) || barnSallas(typ) || imdbSallas()) return typ === 'tv' ? 'Serier' : 'Filmer';
+function antalText(j, typ, krav, sallat) {
+  if (sallat || OSAKER(typ, krav) || barnSallas(typ) || imdbSallas()) return typ === 'tv' ? 'Serier' : 'Filmer';
   const n = j.total_results || 0, en = n === 1;
   return n ? n.toLocaleString('sv-SE') + (typ === 'tv' ? (en ? ' serie' : ' serier') : (en ? ' film' : ' filmer')) : '';
 }
@@ -2068,10 +2104,10 @@ function sparaPerson(form) {
 /* Titeln man ville spara innan enheten visste vem man är. */
 let skaSparas = '';
 function bytTill(id) {
-  const fore = mina().join();
+  const fore = radMina().join();
   valjJag(id); byterJag = andrarBetyg = false; SF.vem = '';
   const k = id && skaSparas; skaSparas = ''; if (k) spara(k, true);
-  ritaVem(); ritaVagar(); if (mina().join() !== fore) tjansterBytta(); ritaAvis();
+  ritaVem(); ritaVagar(); if (radMina().join() !== fore) tjansterBytta(); ritaAvis();
   if (location.hash === '#minlista') visaLista();
   toast(!id ? 'Ingen är vald' : k ? 'Sparad i listan för ' + namnPa(id) : 'Du är ' + namnPa(id));
 }
@@ -2236,7 +2272,7 @@ async function visaTitel(typ, id) {
   const latin = (x) => !/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(x), { regi, roller } = folk(t);
   const v = ((t.videos && t.videos.results) || []).filter((x) => x.site === 'YouTube' && /^[\w-]{6,20}$/.test(x.key || ''));
   const trailer = v.find((x) => x.type === 'Trailer') || v.find((x) => x.type === 'Teaser');
-  const lika = ((t.recommendations && t.recommendations.results) || []).slice(0, 12);
+  const lika = ((t.recommendations && t.recommendations.results) || []).slice(0, 20), sallaLika = lika.length > 0 && behoverSallas('allt');
   const uppg = [[typ === 'movie' ? 'Regi' : 'Skapad av', regi], ['Med', roller], ['Originaltitel', orig !== titel ? orig : '']].filter((x) => x[1]);
   document.title = titel + ' – ' + APPNAMN;
   let pris = null;
@@ -2258,8 +2294,9 @@ async function visaTitel(typ, id) {
     + (trailer && !TVLAGE ? '<div class="knappar"><a class="knapp" ' + utlank('https://www.youtube.com/watch?v=' + trailer.key, TJ.youtube.app) + '>' + IK.spela + 'Se trailern</a></div>' : '') + '</section>'
     + (uppg.length ? '<section class="del"><h3>' + (typ === 'movie' ? 'Om filmen' : 'Om serien') + '</h3><dl class="uppg">' + uppg.map((x) => '<dt>' + x[0] + '</dt><dd id="u-' + x[0].split(' ')[0].toLowerCase() + '">' + esc(x[1]) + '</dd>').join('') + '</dl></section>' : '')
     + '</div></div>'
-    + '</div>' + (lika.length ? '<section class="sek"><div class="sek-h"><h2>Liknande</h2></div><div class="rad" id="lika">' + lika.map((x) => kort(x, typAv(x, typ))).join('') + '</div></section>' : '');
-  if ($('lika')) bevaka($('lika'));
+    + '</div>' + (lika.length ? '<section class="sek"><div class="sek-h"><h2>Liknande</h2></div><div class="rad" id="lika">' + (sallaLika ? vantar(6) : lika.slice(0, 12).map((x) => kort(x, typAv(x, typ))).join('')) + '</div></section>' : '');
+  if (sallaLika) utanFel(lika, typ, 'allt').then((l) => { const e = $('lika'); if (jag !== tur || !e) return; if (!l.length) { e.closest('.sek').remove(); return; } e.innerHTML = l.slice(0, 12).map((x) => kort(x, typAv(x, typ))).join(''); bevaka(e); });
+  else if ($('lika')) bevaka($('lika'));
   /* Många titlar saknar svensk beskrivning. Då visas den engelska. */
   if (!t.overview) tmdb(typ + '/' + id, { language:'en-US' }).then((x) => { if (jag === tur && $('handling')) { $('handling').lang = 'en'; $('handling').textContent = x.overview || ''; if (x.overview) $('handlingen').hidden = false; } }).catch(() => {});
   if (!latin(regi + roller)) tmdb(typ + '/' + id, { language:'en-US', append_to_response:'credits' }).then((x) => {
@@ -2343,7 +2380,15 @@ function ritaTjval() {
   $('tjval').innerHTML = '<div class="kort"><h3>' + (jagId() && !TVLAGE ? 'Vilka har du, ' + esc(namnPa(jagId())) + '?' : 'Vilka har ni?') + '</h3><p>' + (jagId() && !TVLAGE ? 'Det du väljer räknas som att det ingår. De andra har sina egna val.' : 'Det ni väljer räknas som att det ingår' + (TVLAGE ? ' på tv:n' : '') + '.') + ' Att hyra och köpa visas alltid.</p><div class="lista">' + stora.map(rad).join('') + '</div>'
     + (fler.length ? '<div id="flertj"' + (fler.some((k) => m.includes(k)) ? '' : ' hidden') + '><div class="lista" style="margin-top:0;border-top:1px solid var(--line)">' + fler.map(rad).join('') + '</div></div>'
       + (fler.some((k) => m.includes(k)) ? '' : '<button class="lank" data-gor="flertj" style="margin-top:8px">Visa ' + fler.length + ' till</button>') : '')
-    + (gast() && !TVLAGE ? '<div class="knappar"><button class="knapp pri" data-gor="bak">Klar</button></div>' : '') + '</div>';
+    + '</div><div class="kort" id="doldkort">' + doldInne() + '</div>' + (gast() && !TVLAGE ? '<div class="kort"><div class="knappar" style="margin-top:0"><button class="knapp pri" data-gor="bak">Klar</button></div></div>' : '');
+}
+/* Under tjänsterna: de man inte vill se något från. */
+function doldInne(oppen) {
+  const d = dolda(), m = mina(), kanal = (k) => !TJ[k] && KANAL.test(UTBUD[k].namn) && Object.keys(UTBUD).some((x) => x !== k && platt(UTBUD[x].namn) === platt(UTBUD[k].namn) && !KANAL.test(UTBUD[x].namn));
+  const l = Object.keys(UTBUD).filter((k) => !m.includes(k) && !(TJ[k] && TJ[k].butik) && !kanal(k)).sort((a, b) => !!TJ[b] - !!TJ[a] || UTBUD[a].ord - UTBUD[b].ord), pa = l.filter((k) => d.has(k)), resten = l.filter((k) => !d.has(k));
+  const rad = (k) => '<button class="val doldval" role="checkbox" aria-checked="' + d.has(k) + '" data-dold="' + esc(k) + '">' + logga({ k, namn:tjNamn(k), logo:UTBUD[k].logo }) + '<span><b>' + esc(tjNamn(k)) + '</b></span><span class="bock">' + IK.dold + '</span></button>';
+  return '<h3>Dolda tjänster</h3><p>Det som bara finns på en dold tjänst är inte med bland förslag och listor' + (TVLAGE ? ' på tv:n.' : '. Söker du efter en titel hittar du den ändå.') + '</p>'
+    + (pa.length ? '<div class="lista">' + pa.map(rad).join('') + '</div>' : '') + (resten.length ? '<div id="flerdolda"' + (oppen ? '' : ' hidden') + '><div class="lista">' + resten.map(rad).join('') + '</div></div>' + (oppen ? '' : '<button class="lank" data-gor="flerdolda" style="margin-top:8px">Dölj ' + (pa.length ? 'fler' : 'en tjänst') + '</button>') : '');
 }
 async function sparaNyckel(form) {
   const f = form.dataset.nyckel, inp = form.querySelector('input'), fel = form.querySelector('.fel'), kn = form.querySelector('button');
@@ -2630,9 +2675,11 @@ document.addEventListener('click', (ev) => {
   else if (d.gor === 'svfilter') { svFilter = true; ga('#slumpfilter'); }
   else if (d.lista) { if (d.lista !== location.hash) location.replace(d.lista); }   // byter flik utan nytt steg bakåt
   else if (d.tj) {
-    const m = mina(), har = m.includes(d.tj);
+    const m = radMina(), har = m.includes(d.tj);
     sattMina(har ? m.filter((x) => x !== d.tj) : [...m, d.tj]); b.setAttribute('aria-checked', !har);
-  } else if (d.f) { valjFilter(d.f); filterMarken(); } else if (d.steg) { betygSatt(Number(filterNu().betyg || BMIN) + d.steg / 10); filterMarken(); }
+    if ($('doldkort')) $('doldkort').innerHTML = doldInne($('flerdolda') && !$('flerdolda').hidden);
+  } else if (d.dold) { const pa = !dolda().has(d.dold); sattDold(d.dold, pa); b.setAttribute('aria-checked', pa); toast(tjNamn(d.dold) + (pa ? ' är dold' : ' visas igen')); }
+  else if (d.f) { valjFilter(d.f); filterMarken(); } else if (d.steg) { betygSatt(Number(filterNu().betyg || BMIN) + d.steg / 10); filterMarken(); }
   else if (d.utseende) valjTema(d.utseende);
   else if (d.gor === 'filter' || d.gor === 'sok') { SOKT = ''; SOKSORT = ''; SOKF = SOKTOMT(); ga('#sokning');
     /* Fokus i samma tryck, annars öppnar telefonen inte tangentbordet. */
@@ -2678,6 +2725,7 @@ document.addEventListener('click', (ev) => {
   else if (d.gor === 'installera') installera();
   else if (d.gor === 'installdolj') { lsSet(GAMMAL ? 'film_flytt_dolj' : 'film_install_dolj2', 1); ritaInstall(); }
   else if (d.gor === 'kopiera') kopieraAdress();
+  else if (d.gor === 'flerdolda') { $('flerdolda').hidden = false; b.remove(); }
   else if (d.gor === 'flertj') { $('flertj').hidden = false; b.remove(); }
   else if (d.gor === 'tvkoppla') kopplaTv(b);
   else if (d.gor === 'tvkopplafran') tvGlom();

@@ -225,3 +225,6 @@ html.tv[data-theme=dark]{--bg:#14090b;--kort:#29161a;--line:rgba(255,225,220,.12
 .tv .tipsnot{display:flex;flex-wrap:wrap;align-items:center;gap:10px 28px;width:fit-content;max-width:100%}
 .tv .tipsnot p+p{margin:0}
 .tv .tipsnot .knapp:not(.tvf){background:var(--line)}
+.tv #tjval #doldkort{margin-top:44px}.tv #doldkort h3{display:block;font-size:22px;margin-bottom:4px}
+.tv #tjval .doldval[aria-checked=false] .logo{opacity:1}.tv #tjval .doldval[aria-checked=false] b{color:inherit}
+.tv #tjval .doldval[aria-checked=true] .logo{opacity:.45}.tv #tjval .doldval[aria-checked=true] b{color:var(--dim)}.tv #tjval .doldval.tvf b{color:var(--bg)}
