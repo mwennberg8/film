@@ -294,6 +294,10 @@ body:has(.sv) #toast{bottom:auto;top:calc(66px + env(safe-area-inset-top));width
 .tips .affisch{flex:0 0 44px;width:44px;height:66px;border-radius:9px;box-shadow:none;aspect-ratio:auto;background:var(--line)}
 .tips .affisch img{width:100%;height:100%;object-fit:cover;position:relative}
 .tips .rund{flex:0 0 auto;margin:0;color:var(--faint)}.tips .rund svg{width:18px;height:18px}
+/* Flera titlar på en gång: affischerna ligger om lott. */
+.bunt{flex:0 0 auto;display:flex}.bunt .affisch+.affisch{margin-left:-26px;box-shadow:0 0 0 2px var(--kort)}.ark .bunt .affisch+.affisch{margin-left:-36px;box-shadow:0 0 0 2px var(--bg)}
+.tipslista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:10px;padding:2px var(--kant)}
+.tipslista .tips{margin:0;min-width:0}.tipslista .vantar{min-height:82px}
 .tips-t{flex:1;min-width:0;display:flex;flex-direction:column}
 .tips-t>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tips-t small{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--dim)}
@@ -451,6 +455,16 @@ html:has(.ark[open]){overflow:hidden}
 .utannamn p{margin:0;font-size:14.5px;color:var(--ink)}
 #seddagare .utannamn,.utannamn.lost{margin:4px var(--kant) 12px}
 .listseg{margin-bottom:6px}
+.listseg em{font-style:normal;margin-left:6px;opacity:.8;font-variant-numeric:tabular-nums}.listseg em:empty{display:none}
+/* Flera titlar markeras i Sparade. Rutnätet får plats ovanför knappen längst ner. */
+.antalm{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:0;padding-bottom:0}.antalm .lank{padding:0 2px}
+.markerar #alla{padding-bottom:86px}
+.markerar .listseg,.markerar .sparm{opacity:.35;pointer-events:none}
+.markerar .tit{-webkit-touch-callout:none;user-select:none}
+.markerar .tit .affisch::after{content:"";position:absolute;left:7px;top:7px;width:30px;height:30px;border-radius:50%;border:2.5px solid #fff;background:rgba(20,8,10,.5);box-shadow:0 1px 5px rgba(0,0,0,.5)}
+.markerar [aria-checked=true] .affisch{box-shadow:0 0 0 3.5px var(--acc)}
+.markerar [aria-checked=true] .affisch::after{background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center/20px no-repeat}
+body:has(#markfot) #toast{bottom:calc(92px + env(safe-area-inset-bottom))}
 .antal{padding:4px var(--kant) 8px;font-size:14px;color:var(--faint)}
 .sparlage[data-lage=fel],.sparlage[data-lage=ingen]{color:var(--warm-t)}
 .uppg{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;margin-top:8px;font-size:15px;line-height:1.45}

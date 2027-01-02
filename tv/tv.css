@@ -80,6 +80,7 @@ html.tv[data-theme=dark]{--bg:#14090b;--kort:#29161a;--line:rgba(255,225,220,.12
 .tv .sek-h{min-height:34px}
 .tv .sek-h h2{font-size:18px;font-weight:780}
 .tv .sek-h button{display:none}
+.tv .delat h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tv .delat h2 small{margin-left:10px;font-size:15px;font-weight:600;color:var(--dim)}
 .tv .rad{padding:14px var(--kant) 14px;gap:16px;scroll-snap-type:none;-webkit-mask:linear-gradient(90deg,transparent 6px,#000 34px);mask:linear-gradient(90deg,transparent 6px,#000 34px)}
 .tv .rad .tit{flex:0 0 128px}
 .tv #heroplats~.sek .tit b,.tv #heroplats~.sek .tit small{display:none}
