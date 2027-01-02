@@ -56,6 +56,8 @@ function nyare(a, b) {
 function synlig(k, v, vilka) {
   const m = RAD.exec(k); if (!m || !Array.isArray(v)) return null;
   if (/^[pmt]/.test(k) || vilka.includes(m[2])) return v;
+  /* Tv:n hemma får också allas Sparade, för Slumpa låter det som flera har sparat gå före. */
+  if (k[0] === 's' && vilka.includes('tv')) return v;
   if (k[0] !== 'r' || !Array.isArray(v[0])) return null;
   const till = v[0].filter((x) => Array.isArray(x) && vilka.includes(x[0]));
   return till.length ? [till, v[1]] : null;
