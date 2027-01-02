@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.24.1';
+const FILM_VERSION = 'v1.24.2';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -2392,6 +2392,8 @@ function varFinns(e, titel, pris, om) {
   /* TMDB kan säga att en butik hyr ut fast den bara säljer. Prislistan har båda, så den avgör. */
   const baraKop = (x) => !!(pris && pris['buy:' + x.k] && !pris['rent:' + x.k]), felhyr = e.hyr.filter(baraKop);
   if (felhyr.length) e = { ...e, hyr:e.hyr.filter((x) => !baraKop(x)), kop:e.kop.concat(felhyr.filter((x) => !e.kop.some((y) => y.k === x.k))) };
+  /* TMDB saknar en del av det som är gratis hos Rakuten TV (Brothers 2009). De har inget abonnemang, så utan pris är det gratis. */
+  if (pris && pris['flat:rakuten'] && !e.gratis.some((x) => x.k === 'rakuten')) e = { ...e, gratis:[{ k:'rakuten', namn:TJ.rakuten.namn, logo:((UTBUD || {}).rakuten || {}).logo }, ...e.gratis] };
   const tal = (n, x) => (pris && pris[n + ':' + x.k] && pris[n + ':' + x.k].pris) || 0;
   /* En rad per butik, med hyra och köp på samma rad. Billigast att hyra först. */
   const butik = e.hyr.map((x) => ({ ...x, hyr:true, kop:e.kop.some((y) => y.k === x.k) })).concat(e.kop.filter((x) => !e.hyr.some((y) => y.k === x.k)).map((x) => ({ ...x, kop:true })));
