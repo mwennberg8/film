@@ -16,8 +16,9 @@ för någon utanför hemmet (sedan v1058): deras telefon går via minidatorn, se
 följer inte dashboardens. Tips mellan personer (v1.2.0) ligger som egna rader
 i samma variabel, se "Tips" i `film.js`. Nya radtyper måste också in i
 `server/rader.js`, och den ligger på minidatorn: den ska uppdateras först. Svajpa (v1.4.0) är ett eget
-avsnitt i `film.js` och tar sina förslag från `slumpaFram`. Slumpa låter det som de valda har sparat gå före (v1.22.0).
-Inbjudna telefoner får därför allas Sparade (`synlig` i `server/rader.js`), men appen visar bara ens egen lista.
+avsnitt i `film.js` och tar sina förslag från `slumpaFram`. Slumpa låter det som de valda har sparat gå före (v1.22.0)
+och räknar ihop deras tjänster (`slMina`, v1.23.0). Inbjudna telefoner får därför allas Sparade och tjänster (`synlig` i `server/rader.js`),
+men appen visar bara ens egna listor.
 
 **Dolda tjänster** (sedan v1.16.0): det som bara finns på en dold tjänst är inte med på startsidan, i Visa alla, Slumpa, Svajpa och Liknande
 (`baraDold`, `uppfyller`). Sök, Sparade och Sedda visar allt. Crunchyroll är dold från början (`DOLDSTD`). Personens ändringar ligger i

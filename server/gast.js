@@ -46,7 +46,7 @@ function synk(kod, kropp) {
   gast = nyare(h.rader, gast);
   const nytt = nyare(Object.assign({}, h.rader, gast), egna(in_ && in_.rader, i.id, Math.floor(Date.now() / 1000)));
   if (Object.keys(nytt).length) { Object.assign(gast, nytt); skriv(); }
-  /* Tjänsterna och tipsen är personliga och lämnas bara till den det gäller. */
+  /* Tipsen och enheterna är personliga och lämnas bara till den det gäller. */
   const alla = Object.assign({}, h.rader, gast), rader = {};
   for (const k of Object.keys(alla)) { const v = synlig(k, alla[k], [i.id]); if (v) rader[k] = v; }
   return [200, { id:i.id, rader, falt:h.falt, mina:h.mina, push:h.push || '', ...(h.nytt && in_ && typeof in_.nytt === 'number' && !h.nytt.startsWith('{"t":' + in_.nytt + ',') ? { nytt:h.nytt } : {}) }];
