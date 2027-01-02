@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.21.3';
+const FILM_VERSION = 'v1.21.4';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -1600,10 +1600,10 @@ async function slumpa() {
 let SETT = null;   // titeln som får betyg i rutan, och vad som händer sedan: { k, t, efter }
 function oppnaSett(k, t, efter) {
   if (!t || !jagId()) return;
-  SETT = { k, t:infoAv(t), efter }; valtBetyg = 0;
-  let d = $('settark'); if (!d) { d = document.createElement('dialog'); d.id = 'settark'; d.className = 'ark'; d.setAttribute('aria-labelledby', 'settrubrik'); document.body.append(d); }
+  sparaInte(); SETT = { k, t:infoAv(t), efter }; valtBetyg = 0;
+  let d = $('settark'); if (!d) { d = document.createElement('dialog'); d.id = 'settark'; d.className = 'ark'; d.setAttribute('aria-labelledby', 'settrubrik'); d.addEventListener('close', sparaNu); document.body.append(d); }
   d.innerHTML = '<div><div class="ark-h"><span class="affisch">' + ritad(t) + (t.poster_path ? '<img src="' + esc(bild(t.poster_path, 'w342')) + '" alt="">' : '') + '</span><div><h2 id="settrubrik" tabindex="-1">' + esc(titelAv(t)) + '</h2><p>Vilket betyg ger du?</p></div><button class="rund" data-gor="settstang" aria-label="Stäng">' + IK.kryss + '</button></div>'
-    + '<div class="valj">' + skalan('settspara') + '</div></div>';
+    + '<div class="valj">' + skalan() + '</div></div>';
   d.showModal(); ritaSkala(); $('settrubrik').focus({ preventScroll:true });
 }
 const stangSett = () => { const d = $('settark'); if (d && d.open) d.close(); };
@@ -2163,7 +2163,7 @@ function ritaMarken() {
 function ritaVem() {
   /* Under fingret ritas inget om. Det görs när man släpper. */
   if ($('mittbetyg') && titelInfo && drar === null) {
-    const f = document.activeElement, pa = f && $('mittbetyg').contains(f) ? (f.classList.contains('skala') ? '.skala' : f.id === 'betygspara' ? '#betygspara' : '') : '';
+    const f = document.activeElement, pa = f && $('mittbetyg').contains(f) ? (f.classList.contains('skala') ? '.skala' : '') : '';
     $('mittbetyg').innerHTML = betygRad(titelInfo.k); ritaSkala();
     const e = pa && $('mittbetyg').querySelector(pa); if (e) e.focus({ preventScroll:true });
   }
@@ -2185,8 +2185,8 @@ const betygPerson = (id, text, hoger) => '<li><span class="av" style="background
 const betygTal = (b) => '<span class="talo" role="img" aria-label="Betyg ' + b + ' av 10, ' + BETYGSORD[b] + '"><span class="tal">' + IK.stjarna + '<strong>' + b + '</strong><i>/10</i></span><em>' + BETYGSORD[b] + '</em></span>';
 const andraRader = (k) => andrasAv(k).map((x) => betygPerson(x.id, 'Sett ' + seddDag(x), betygTal(x.b))).join('');
 /* Skalan med ord, på titelsidan och i rutan Redan sett. */
-const skalan = (id) => '<p class="valt" aria-hidden="true"></p><div class="skala" role="slider" tabindex="0" aria-label="Ditt betyg" aria-valuemin="1" aria-valuemax="10">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => '<span data-steg="' + n + '">' + n + '</span>').join('') + '</div>'
-  + '<p class="andar" aria-hidden="true"><span>' + BETYGSORD[1] + '</span><span>' + BETYGSORD[10] + '</span></p><button class="knapp pri betygspara" id="' + id + '">Spara</button>';
+const skalan = () => '<p class="valt" aria-hidden="true"></p><div class="skala" role="slider" tabindex="0" aria-label="Ditt betyg" aria-valuemin="1" aria-valuemax="10">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => '<span data-steg="' + n + '">' + n + '</span>').join('') + '</div>'
+  + '<p class="andar" aria-hidden="true"><span>' + BETYGSORD[1] + '</span><span>' + BETYGSORD[10] + '</span></p>';
 /* Den skala som syns: rutans när den är öppen, annars titelsidans. */
 const skalaNu = () => { const d = $('settark'), v = d && d.open ? d : $('mittbetyg'); return v && v.querySelector('.skala'); };
 function betygRad(k) {
@@ -2195,7 +2195,7 @@ function betygRad(k) {
   if (!jagId() || byterJag) return vemVal(byterJag && jagId()) + (jagId() ? '' : lista(andra));
   const s = mittAv(k), jag = (text, hoger) => betygPerson(jagId(), text, hoger);
   const min = andrarBetyg ? jag(s ? 'Välj ett nytt betyg' : 'Välj ditt betyg', '<button class="lank" data-gor="betygavbryt">Avbryt</button>')
-      + '<li class="valj">' + skalan('betygspara')
+      + '<li class="valj">' + skalan()
       + (s ? '<button class="lank" data-betyg="0">Ta bort betyget</button>' : '') + '</li>'
     : s ? jag('Sett ' + seddDag(s), '<button class="rund" data-gor="betygandra" aria-label="Ändra ditt betyg">' + IK.penna + '</button>' + betygTal(s.b))
     : jag('Har du sett den?', '<button class="knapp pri" data-gor="betygandra">Sätt betyg</button>');
@@ -2203,38 +2203,48 @@ function betygRad(k) {
 }
 /* Öppnar och stänger skalan. Fokus följer med, annars tappar tangentbord och uppläsning bort sig. */
 function visaSkala(pa) {
+  sparaInte();
   const s = pa && titelInfo && mittAv(titelInfo.k); valtBetyg = s ? s.b : 0;
   andrarBetyg = pa; ritaVem();
   const e = $('mittbetyg').querySelector(pa ? '.skala' : '[data-gor=betygandra]'); if (e) e.focus({ preventScroll:true });
 }
-/* Skalan byter siffra och ord medan man drar. Inget sparas förrän man trycker på Spara. */
+/* Skalan byter siffra och ord medan man drar. Betyget sparas när man har släppt. */
 function ritaSkala() {
   const e = skalaNu(); if (!e) return;
-  const n = valtBetyg, sp = e.parentElement.querySelector('.betygspara');
+  const n = valtBetyg;
   for (const x of e.children) x.classList.toggle('p', Number(x.dataset.steg) <= n);
   e.setAttribute('aria-valuenow', n || 1); e.setAttribute('aria-valuetext', n ? n + ', ' + BETYGSORD[n] : 'Inget betyg valt');
   e.parentElement.querySelector('.valt').innerHTML = n ? '<strong>' + n + '</strong><span>' + BETYGSORD[n] + '</span>' : '<span class="tomt">Dra eller tryck på skalan</span>';
-  sp.disabled = !n; sp.dataset.betyg = n || '';
 }
-let drar = null;   // betyget innan man började dra, null = drar inte
+/* Det valda betyget sparas av sig självt en kort stund efter att man släppt skalan. Då hinner man se vad
+   det blev och ändra sig. Gör man något annat under tiden sparas det direkt. Bara Avbryt ångrar. */
+let sparVantar = null;   // väntar på att spara: { tid, f }
+const sparaInte = () => { if (sparVantar) clearTimeout(sparVantar.tid); sparVantar = null; };
+function sparaNu() { const v = sparVantar; sparaInte(); if (v) v.f(); }
+function sparaSnart(ms) {
+  const d = $('settark'), n = valtBetyg; sparaInte(); if (!n) return;
+  sparVantar = { f:d && d.open ? () => sparaSett(n) : () => tryckBetyg(n), tid:setTimeout(sparaNu, ms) };
+}
+addEventListener('pagehide', sparaNu);
+let drar = null, drarOm = false;   // betyget innan man började dra, null = drar inte. drarOm = det väntade på att sparas
 function valjPaSkala(x) {
   const e = skalaNu(); if (!e) return;
   const r = e.getBoundingClientRect(), n = Math.min(10, Math.max(1, Math.ceil((x - r.left) / r.width * 10)));
   if (n !== valtBetyg) { valtBetyg = n; ritaSkala(); }
 }
-document.addEventListener('pointerdown', (e) => { if (!e.button && e.isPrimary && e.target.closest && e.target.closest('.skala')) { drar = valtBetyg; valjPaSkala(e.clientX); } });
+document.addEventListener('pointerdown', (e) => { if (!e.button && e.isPrimary && e.target.closest && e.target.closest('.skala')) { drar = valtBetyg; drarOm = !!sparVantar; sparaInte(); valjPaSkala(e.clientX); } });
 document.addEventListener('pointermove', (e) => { if (drar !== null && e.isPrimary) valjPaSkala(e.clientX); });
 /* Blev det i stället en rullning av sidan gäller det som var valt innan. */
 for (const h of ['pointerup', 'pointercancel']) document.addEventListener(h, (e) => {
   if (drar === null || !e.isPrimary) return;
-  if (h === 'pointercancel') valtBetyg = drar;
-  drar = null; ritaVem(); ritaSkala();
+  const slappt = h === 'pointerup'; if (!slappt) valtBetyg = drar;
+  drar = null; ritaVem(); ritaSkala(); if (slappt || drarOm) sparaSnart(700);
 });
 document.addEventListener('keydown', (e) => {
   if (!e.target.classList || !e.target.classList.contains('skala')) return;
   const n = { ArrowRight:valtBetyg + 1, ArrowUp:valtBetyg + 1, ArrowLeft:valtBetyg - 1, ArrowDown:valtBetyg - 1, Home:1, End:10 }[e.key];
-  if (e.key === 'Enter' && valtBetyg) { e.preventDefault(); e.target.parentElement.querySelector('.betygspara').click(); }
-  else if (n !== undefined) { e.preventDefault(); valtBetyg = Math.min(10, Math.max(1, n)); ritaSkala(); }
+  if (e.key === 'Enter' && valtBetyg) { e.preventDefault(); sparaSnart(0); sparaNu(); }
+  else if (n !== undefined) { e.preventDefault(); valtBetyg = Math.min(10, Math.max(1, n)); ritaSkala(); sparaSnart(2000); }
 });
 /* Hämtar de andras betyg, och skickar det som inte gått fram: när listan öppnas, och
    när en titel öppnas eller appen tas fram igen om det var en stund sedan. */
@@ -2243,7 +2253,7 @@ function hamtaBetyg(minst = 0) {
   if (!forstaSynk || Date.now() - SYNKAD < minst) return;
   synka().then((nytt) => { avisKolla().then(avisFraga); if (nytt) { if (TVLAGE || !hem.hidden) ritaTips(); fyllTipsrad(); if (location.hash === '#slumpa') ritaSlumpa(); if (location.hash === '#sedda') visaSedda(); else if (location.hash === '#minlista') { if (jagId()) visaLista(); } else if (!byterJag) ritaVem(); } });
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (forstaSynk) avisKolla().then(avisFraga); hamtaBetyg(3e4); if (!hem.hidden && HEMMARKE && HEMMARKE !== 'start') visaHem(); });   // ny dag, nya förslag
+document.addEventListener('visibilitychange', () => { if (document.hidden) { sparaNu(); return; } if (forstaSynk) avisKolla().then(avisFraga); hamtaBetyg(3e4); if (!hem.hidden && HEMMARKE && HEMMARKE !== 'start') visaHem(); });   // ny dag, nya förslag
 let ritaVagar = () => {};
 let titelInfo = null;   // titeln som visas: { k, t }
 function tryckBetyg(n) {
@@ -2660,7 +2670,7 @@ function visa_() {
 /* Hur många steg in i appen man är: pilen går bakåt så länge det finns något att
    gå tillbaka till, annars hem. */
 let stegIn = 0;
-addEventListener('hashchange', () => visa_());
+addEventListener('hashchange', () => { sparaNu(); visa_(); });
 function bakat() { if (stegIn > 0) { stegIn--; history.back(); } else location.hash = ''; }
 /* TMDB kräver att källan anges i appen. Den står bara på sidan Inställningar, med appens version under. */
 function kalla() {
@@ -2855,6 +2865,7 @@ document.addEventListener('click', (ev) => {
   /* Utanför rutan. Ett drag på skalan som slutar där utanför räknas inte. */
   if (ev.target.id === 'tipsark' || ev.target.id === 'settark') { if (tryckt === ev.target) ev.target.close(); return; }
   const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.gor !== 'betygavbryt' && !b.dataset.betyg) sparaNu();
   const d = b.dataset, ga = (h) => { stegIn++; location.hash = h; };
   if (d.typ) { TYP = d.typ; lsSet('film_typ', TYP); if (paSok()) visaFilter(); else visaHem(); }
   else if (d.kalla && paSok()) { sattKalla(d.kalla); for (const x of ovrig.querySelectorAll('[data-kalla]')) x.setAttribute('aria-pressed', x.dataset.kalla === KALLA); raknaFilter(); }
@@ -2869,8 +2880,7 @@ document.addEventListener('click', (ev) => {
     }
     spara(d.spara, !har);
     b.setAttribute('aria-pressed', !har); toast(har ? 'Borttagen från min lista' : 'Sparad i min lista');
-  } else if (b.id === 'settspara') sparaSett(valtBetyg);
-  else if (d.betyg) tryckBetyg(Number(d.betyg));
+  } else if (d.betyg) tryckBetyg(Number(d.betyg));
   else if (d.settk) {
     const x = (SLUMP.fram || []).find((y) => y.typ[0] + y.t.id === d.settk);
     if (x) oppnaSett(d.settk, x.t, () => { ritaSlumpa(); const e = ovrig.querySelector('.slk a[href="' + adress(x.typ, x.t.id) + '"]'); if (e) e.focus({ preventScroll:true }); });
