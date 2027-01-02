@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.21.4';
+const FILM_VERSION = 'v1.21.5';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -638,7 +638,7 @@ function logga(t) {
 async function priser(typ, id) {
   if (DEMO) return demoPriser(typ, id);
   const n = val('prisnyckel'); if (!n) return null;
-  const lager = lsGet('film_priser_v1', {}) || {}, k = typ + id;
+  const lager = lsGet('film_priser_v2', {}) || {}, k = typ + id;
   if (lager[k] && Date.now() - lager[k].t < 3 * DYGN) return lager[k].v;
   /* Nycklar från deras egen sida börjar på motn-key-, övriga är från RapidAPI. */
   const egen = n.startsWith('motn-key-');
@@ -651,23 +651,27 @@ async function priser(typ, id) {
     const j = r.status === 404 ? {} : await r.json();
     const v = prisLista((j.streamingOptions && j.streamingOptions.se) || []);
     for (const g of Object.keys(lager)) if (Date.now() - lager[g].t > 3 * DYGN) delete lager[g];
-    lager[k] = { t:Date.now(), v }; lsSet('film_priser_v1', lager);
+    lager[k] = { t:Date.now(), v }; lsSet('film_priser_v2', lager); try { localStorage.removeItem('film_priser_v1'); } catch (e) {}
     return v;
   } finally { clearTimeout(tid); }
 }
-/* { "rent:applebutik": {pris, lank} } – lägsta priset när flera kvaliteter finns. */
+/* { "rent:applebutik": {pris, lank} } – lägsta priset när flera kvaliteter finns.
+   Källan har fel ibland. Ett pris som inte kan stämma visas inte, men länken är kvar:
+   - ören eller bara några kronor: priset i en annan valuta (Heart of the Beast på Prime, 4,99 och 9,99 "kr")
+   - hyra som kostar lika mycket som att köpa eller mer: hyrpriset är gammalt (samma film på Apple TV, 149 mot 119 kr) */
 function prisLista(opt) {
   const ut = {};
-  const par = { netflix:'netflix', disney:'disney', hbo:'hbo', skyshowtime:'skyshowtime', prime:'prime', apple:'appletv' };
+  const par = { netflix:'netflix', disney:'disney', hbo:'hbo', skyshowtime:'skyshowtime', prime:'prime', apple:'appletv', viaplay:'viaplay', rakutentv:'rakuten' };
   for (const o of opt) {
     const s = o.service && o.service.id, typ = { subscription:'flat', free:'flat', rent:'rent', buy:'buy' }[o.type];
     if (!s || !typ || !par[s]) continue;
     let k = par[s];
     if (typ !== 'flat') k = { prime:'primebutik', apple:'applebutik' }[s] || k;
-    const tal = o.price && Number(o.price.amount), n = typ + ':' + k;
-    const ny = { pris:tal > 0 ? tal : null, val:(o.price && o.price.currency) || '', lank:/^https:\/\//.test(o.link || '') ? o.link : '' };
+    const tal = o.price && Number(o.price.amount), val = (o.price && o.price.currency) || '', n = typ + ':' + k;
+    const ny = { pris:tal > 0 && (val !== 'SEK' || (tal >= 9 && Number.isInteger(tal))) ? tal : null, val, lank:/^https:\/\//.test(o.link || '') ? o.link : '' };
     if (!ut[n] || (ny.pris && (!ut[n].pris || ny.pris < ut[n].pris))) ut[n] = ny;
   }
+  for (const n of Object.keys(ut)) if (n.startsWith('rent:')) { const kop = ut['buy:' + n.slice(5)]; if (ut[n].pris && kop && kop.pris && ut[n].pris >= kop.pris) ut[n].pris = null; }
   return ut;
 }
 const kr = (p) => (p && p.pris ? p.pris.toLocaleString('sv-SE', { minimumFractionDigits:0, maximumFractionDigits:2 }) + ' ' + (p.val === 'SEK' ? 'kr' : p.val) : '');
@@ -2279,6 +2283,9 @@ function valrad(x, pris, titel, e, not, om) {
 function varFinns(e, titel, pris, om) {
   /* På tv:n står trailern som en knapp bredvid tjänsterna. */
   if (om && om.trailer) { const h = varFinns(e, titel, pris, { ...om, trailer:'' }), t = '<a class="val tvtrailer" ' + utlank('https://www.youtube.com/watch?v=' + om.trailer) + '><span class="logo">' + IK.spela + '</span><span><b>Se trailern</b></span></a>'; return h.replace('</div>' + (h.includes('<details') ? '<details' : ''), t + '$&'); }
+  /* TMDB kan säga att en butik hyr ut fast den bara säljer. Prislistan har båda, så den avgör. */
+  const baraKop = (x) => !!(pris && pris['buy:' + x.k] && !pris['rent:' + x.k]), felhyr = e.hyr.filter(baraKop);
+  if (felhyr.length) e = { ...e, hyr:e.hyr.filter((x) => !baraKop(x)), kop:e.kop.concat(felhyr.filter((x) => !e.kop.some((y) => y.k === x.k))) };
   const tal = (n, x) => (pris && pris[n + ':' + x.k] && pris[n + ':' + x.k].pris) || 0;
   /* En rad per butik, med hyra och köp på samma rad. Billigast att hyra först. */
   const butik = e.hyr.map((x) => ({ ...x, hyr:true, kop:e.kop.some((y) => y.k === x.k) })).concat(e.kop.filter((x) => !e.hyr.some((y) => y.k === x.k)).map((x) => ({ ...x, kop:true })));
@@ -2459,7 +2466,7 @@ async function sparaNyckel(form) {
     finally { kn.disabled = false; kn.textContent = 'Spara nyckeln'; }
     satt('imdbnyckel', v); HEMMARKE = ''; toast('Kopplad till IMDb-betygen'); visaInstallningar();
   } else {
-    satt('prisnyckel', v); try { localStorage.removeItem('film_priser_v1'); } catch (e) {}
+    satt('prisnyckel', v); try { localStorage.removeItem('film_priser_v2'); } catch (e) {}
     toast('Prisnyckeln är sparad'); visaInstallningar();
   }
 }
