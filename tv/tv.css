@@ -74,7 +74,7 @@ html.tv[data-theme=dark]{--bg:#14090b;--kort:#29161a;--line:rgba(255,225,220,.12
 .tv .prickar button{width:20px;height:20px}
 .tv .hemrad{padding:16px 0 0 var(--kant);transition:opacity .2s}
 .tv .hemrad .chips{padding:5px var(--kant) 5px 12px;scroll-padding:0 60px}
-.tv .valda,.tv .demo{position:relative;z-index:1}
+.tv .demo{position:relative;z-index:1}
 .tv .sek{margin-top:0;transition:opacity .2s}
 .tv .hemrad+.sek,.tv .slpar+.sek,.tv #tips+.sek{margin-top:14px}
 .tv .sek-h{min-height:34px}
@@ -87,7 +87,7 @@ html.tv[data-theme=dark]{--bg:#14090b;--kort:#29161a;--line:rgba(255,225,220,.12
 .tv .tvalla .affisch{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:15px;font-weight:720}
 .tv .tvalla svg{width:30px;height:30px}
 .tv .slpar{display:none}
-.tvrader #heroplats,.tvrader .hemrad,.tvrader .valda,.tvrader .sek:not(.har){opacity:0}
+.tvrader #heroplats,.tvrader .hemrad,.tvrader .sek:not(.har){opacity:0}
 .tv #vy>div:has(>#heroplats){padding-bottom:6px}
 .tv .dom{font-size:13.5px}
 /* Startsidan med filter, och listorna */
