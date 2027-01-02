@@ -62,7 +62,7 @@ const iKo = (rader, d) => { const t = Math.floor(Date.now() / 1000); for (const 
 /* Har mottagaren redan stängt tipset eller satt betyg efter att det kom? */
 const sett = (sedda, k, till, tid) => { const s = sedda['b' + k + '.' + till], b = sedda[k + '.' + till]; return !!(s && s[0] >= tid) || !!(b && Number(b[0]) > 0 && b[1] >= tid); };
 async function nyaTips(sedda, vilka, nyckel, nu) {
-  const fore = m.tips, tips = {}, haft = new Set(Object.keys(sedda).map((n) => (/^n[a-z0-9]{8}\.([a-z0-9]+)$/.exec(n) || [])[1]));
+  const fore = m.tips, tips = {}, nya = new Map(), haft = new Set(Object.keys(sedda).map((n) => (/^n[a-z0-9]{8}\.([a-z0-9]+)$/.exec(n) || [])[1]));
   for (const n of Object.keys(sedda)) {
     const x = /^r([mt]\d+)\.([a-z0-9]+)$/.exec(n); if (!x || !Array.isArray(sedda[n][0])) continue;
     for (const y of sedda[n][0]) {
@@ -71,15 +71,20 @@ async function nyaTips(sedda, vilka, nyckel, nu) {
       if (!fore || fore[marke] >= tid || tid < nu - 2 * DYGN || !(vilka[till] || haft.has(till)) || till === x[2]) continue;
       const fran = sedda['p.' + x[2]];
       if (!fran || !fran[0] || sett(sedda, k, till, tid)) continue;
-      const t = await titel(nyckel, k);
-      tillEnheter(vilka[till], till, { titel:fran[0] + ' tipsar dig' + (t.namn ? ' om ' + t.namn : ''), text:text ? '”' + text + '”' : 'Tryck för att läsa mer.', url:sidan(k), bild:t.bild, marke:'tips-' + k }, { k, tid, rad:n });
+      const grupp = x[2] + '.' + till + '.' + tid; if (!nya.has(grupp)) nya.set(grupp, { till, tid, text, fran:x[2], namn:fran[0], l:[] }); nya.get(grupp).l.push({ k, tid, rad:n });
     }
+  }
+  /* Flera titlar som skickats på en gång har samma tid och blir en enda avisering. */
+  for (const g of nya.values()) {
+    const t = await Promise.all(g.l.slice(0, 4).map((x) => titel(nyckel, x.k))), halsning = g.text && '”' + g.text + '”', en = g.l.length === 1;
+    tillEnheter(vilka[g.till], g.till, en ? { titel:g.namn + ' tipsar dig' + (t[0].namn ? ' om ' + t[0].namn : ''), text:halsning || 'Tryck för att läsa mer.', url:sidan(g.l[0].k), bild:t[0].bild, marke:'tips-' + g.l[0].k }
+      : { titel:g.namn + ' tipsar dig om ' + g.l.length + ' titlar', text:halsning || t.map((x) => x.namn || 'En titel').join(', ') + (g.l.length > 4 ? ' och ' + (g.l.length - 4) + ' till' : '') + '.', url:'#tipslistan', bild:t[0].bild, marke:'tips-' + g.fran + '-' + g.tid }, g.l);
   }
   /* En gammal sida kan skriva över raderna en stund. Det redan skickade glöms därför inte direkt. */
   m.tips = fore ? Object.fromEntries(Object.entries({ ...fore, ...tips }).filter(([x, t]) => x in tips || t > nu - 3 * DYGN)) : tips;
 }
 
-/* tips = { k, tid, rad } följer med, så att det går att vänta med det om ingen enhet svarar. */
+/* tips = [{ k, tid, rad }, …] följer med, så att det går att vänta med det om ingen enhet svarar. */
 function tillEnheter(rader, till, d, tips) {
   if (!rader) { m.vantar = [...m.vantar.filter((x) => x.till !== till || x.d.marke !== d.marke), { till, d, tips }].slice(-100); return; }
   iKo(rader, d); for (const x of m.ko.slice(-rader.length)) Object.assign(x, { till, tips });
@@ -88,8 +93,9 @@ function tillEnheter(rader, till, d, tips) {
 function skickaVantande(sedda, vilka, nu) {
   const l = m.vantar; m.vantar = [];
   for (const x of l) {
-    const r = sedda[x.tips.rad], kvar = r && Array.isArray(r[0]) && r[0].some((y) => Array.isArray(y) && y[0] === x.till && y[1] === x.tips.tid);
-    if (!kvar || x.tips.tid < nu - 2 * DYGN || sett(sedda, x.tips.k, x.till, x.tips.tid)) continue;
+    /* Före v1.24.0 var det ett enda tips. Gäller något av dem fortfarande skickas det. */
+    const galler = [].concat(x.tips).some((y) => { const r = sedda[y.rad]; return r && Array.isArray(r[0]) && r[0].some((z) => Array.isArray(z) && z[0] === x.till && z[1] === y.tid) && y.tid >= nu - 2 * DYGN && !sett(sedda, y.k, x.till, y.tid); });
+    if (!galler) continue;
     tillEnheter(vilka[x.till], x.till, x.d, x.tips);
   }
 }

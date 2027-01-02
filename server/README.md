@@ -12,7 +12,7 @@ Pages) skickar och hämtar betyg via minidatorn i Gottskär, som lägger dem i H
 - `brygga.js` har Homey CLI:ns inloggning men ingen öppen port. Den kontrollerar
   allt från `gast.js` en gång till och släpper bara in personens egna rader.
 - Tips (`r…`) lämnas bara till mottagaren, utan vilka fler som fick dem. Stängda
-  tips är personens egna. Allas betyg, Sparade och tjänster lämnas till alla, till Slumpa.
+  tips (`b…`) och tips man tagit bort ur sin lista (`x…`) är personens egna. Allas betyg, Sparade och tjänster lämnas till alla, till Slumpa.
 - Aviseringar skickas av bryggan (`avis.js`, `push.js`): ett nytt tips direkt, och en gång om
   dagen klockan 17 de sparade titlar som kommit till en tjänst personen har. Enheterna är rader
   (`n<enhet>.<person>`) och får bara peka på webbläsarnas egna pushtjänster, se `PUSH` i

@@ -1,7 +1,7 @@
 'use strict';
 /* Raderna i film_sedda_v2 (se film.js) och vad en inbjuden får skriva.
    Används av både gast.js, som tar emot, och brygga.js, som inte litar på gast.js. */
-const RAD = /^(p|j|n[a-z0-9]{8}|[srb]?[mt]\d{1,9})\.([a-z0-9]{1,12})$/;
+const RAD = /^(p|j|n[a-z0-9]{8}|[srbx]?[mt]\d{1,9})\.([a-z0-9]{1,12})$/;
 /* Hit får en avisering skickas: webbläsarnas egna tjänster. Adressen kommer utifrån, och
    bryggan står på hemnätet, så inget annat får släppas igenom. */
 const PUSH = /^https:\/\/(fcm\.googleapis\.com|[a-z0-9]+\.google\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)\/[\w\-.~:/?=&%+]{1,900}$/;
@@ -29,8 +29,8 @@ function rad(nyckel, v, nu) {
     if (!Array.isArray(v[0]) || v[0].length > MAX_TIPS || !v[0].every((x) => Array.isArray(x) && typeof x[0] === 'string' && /^[a-z0-9]{1,12}$/.test(x[0]) && heltal(x[1]) && typeof x[2] === 'string' && x[2].length <= MAX_HALSNING)) return null;
     return [v[0].map((x) => [x[0], Math.min(x[1], nu), x[2]]), t];
   }
-  /* Mottagaren har stängt tipset: tiden då det gjordes. */
-  if (m[1][0] === 'b') return heltal(v[0]) ? [Math.min(v[0], nu), t] : null;
+  /* Mottagaren har stängt tipset på startsidan (b) eller tagit bort det ur fliken Tips (x): tiden då det gjordes. */
+  if (m[1][0] === 'b' || m[1][0] === 'x') return heltal(v[0]) ? [Math.min(v[0], nu), t] : null;
   if (!heltal(v[0]) || v[0] > (m[1][0] === 's' ? 1 : 10) || !heltal(v[2])) return null;
   return [v[0], t, Math.min(v[2], nu)];
 }
@@ -51,7 +51,7 @@ function nyare(a, b) {
   return ut;
 }
 /* Raden som någon av personerna i vilka får se den, eller null. Namn, betyg, Sparade och
-   tjänster får alla se, för Slumpa räknar med dem hos alla som tittar. Stängda tips och enheter med aviseringar är personens egna. Av andras tips syns bara de
+   tjänster får alla se, för Slumpa räknar med dem hos alla som tittar. Stängda och borttagna tips och enheter med aviseringar är personens egna. Av andras tips syns bara de
    som är till en själv, inte vilka fler som fick dem. */
 function synlig(k, v, vilka) {
   const m = RAD.exec(k); if (!m || !Array.isArray(v)) return null;

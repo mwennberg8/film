@@ -20,6 +20,10 @@ avsnitt i `film.js` och tar sina förslag från `slumpaFram`. Slumpa låter det 
 och räknar ihop deras tjänster (`slMina`, v1.23.0). Inbjudna telefoner får därför allas Sparade och tjänster (`synlig` i `server/rader.js`),
 men appen visar bara ens egna listor.
 
+**Dela flera och fliken Tips** (sedan v1.24.0): i Sparade markeras flera titlar (`MARK`, `markStart`) och skickas på en gång. De får samma
+tid i tipsraderna och är då en samling (`tipsGrupper`): ett kort på startsidan, en avisering, en egen rad på tv:n. Fliken Tips (`#tipslistan`) visar
+alla tips tills titeln är sparad, sedd eller borttagen ur listan (`xm603.<person>`). Krysset på startsidan (`bm603.<person>`) stänger bara kortet där.
+
 **Dolda tjänster** (sedan v1.16.0): det som bara finns på en dold tjänst är inte med på startsidan, i Visa alla, Slumpa, Svajpa och Liknande
 (`baraDold`, `uppfyller`). Sök, Sparade och Sedda visar allt. Crunchyroll är dold från början (`DOLDSTD`). Personens ändringar ligger i
 samma rad som tjänsterna (`d:<k>` dold, `v:<k>` visas), så läs tjänsterna med `mina()` och skriv med `radMina()`.

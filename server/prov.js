@@ -70,7 +70,7 @@ if (!KVAR) (async () => {
   prov('rätt kod släpps in som rätt person', r.kod === 200 && r.id === 'gg');
   prov('namn, andras betyg, nyckel och gemensamma tjänster följer med', r.rader['p.aa'][0] === 'Alex' && r.rader['m603.aa'][0] === 8 && r.falt.nyckel === 'provnyckel' && r.mina[0] === 'netflix');
   prov('allas Sparade och tjänster följer med, men inte betyg utan namn', r.rader['sm9.aa'][0] === 1 && r.rader['j.aa'][0][0] === 'svt' && !r.rader['m1.0']);
-  { const { synlig } = require('./rader.js'), v = [1, 5, 5]; prov('alla får allas Sparade och tjänster, men inte deras stängda tips eller enheter', synlig('sm9.aa', v, ['gg']) === v && synlig('j.aa', v, ['tv']) === v && !synlig('bm9.aa', [5, 5], ['gg']) && !synlig('nabcdefgh.aa', [0, 5], ['gg'])); }
+  { const { synlig } = require('./rader.js'), v = [1, 5, 5]; prov('alla får allas Sparade och tjänster, men inte deras stängda tips eller enheter', synlig('sm9.aa', v, ['gg']) === v && synlig('j.aa', v, ['tv']) === v && !synlig('bm9.aa', [5, 5], ['gg']) && !synlig('xm9.aa', [5, 5], ['gg']) && synlig('xm9.aa', v, ['aa']) && !synlig('nabcdefgh.aa', [0, 5], ['gg'])); }
   prov('bara appens adress får CORS', r.cors === 'https://mwennberg8.github.io' && !(await synk(KOD, {}, { fran:'https://ond.example' })).cors);
   prov('svaret innehåller varken koder eller deras hash', !/inbjudna/.test(JSON.stringify(r)) && !JSON.stringify(r).includes(KOD));
   prov('avstängd kod får 403', (await synk(AV, {})).kod === 403);
@@ -93,10 +93,10 @@ if (!KVAR) (async () => {
   const utanNytt = await synk(KOD, {}), medNytt = await synk(KOD, {}, { kropp:JSON.stringify({ rader:{}, nytt:0 }) }), harNytt = await synk(KOD, {}, { kropp:JSON.stringify({ rader:{}, nytt:nytt.t }) });
   prov('den inbjudna får det när hen inte redan har det', !utanNytt.nytt && JSON.parse(medNytt.nytt).t === nytt.t && !harNytt.nytt);
   /* Tips. */
-  r = await synk(KOD, { 'rm40.gg':[[['aa', nu, 'Den här!']], nu], 'bm30.gg':[nu, nu], 'rm41.aa':[[['gg', nu, 'x']], nu], 'rm42.gg':[[['aa', nu, 'x'.repeat(141)]], nu], 'rm43.gg':[[['<b>', nu, 'x']], nu], 'rm44.gg':[Array(21).fill(['aa', nu, '']), nu], 'rm45.gg':[[['aa', nu + 9e6, 'x', 'skräp']], nu], 'bm46.gg':['x', nu] });
+  r = await synk(KOD, { 'rm40.gg':[[['aa', nu, 'Den här!']], nu], 'bm30.gg':[nu, nu], 'xm30.gg':[nu, nu], 'xm47.gg':['x', nu], 'xm48.aa':[nu, nu], 'rm41.aa':[[['gg', nu, 'x']], nu], 'rm42.gg':[[['aa', nu, 'x'.repeat(141)]], nu], 'rm43.gg':[[['<b>', nu, 'x']], nu], 'rm44.gg':[Array(21).fill(['aa', nu, '']), nu], 'rm45.gg':[[['aa', nu + 9e6, 'x', 'skräp']], nu], 'bm46.gg':['x', nu] });
   prov('tips till en själv syns, men inte vilka fler som fick det', JSON.stringify(r.rader['rm30.aa'][0]) === '[["gg",5,"Se den"]]');
   prov('andras tips och stängda tips syns inte', !r.rader['rm31.aa'] && !r.rader['bm32.aa'] && !JSON.stringify(r).includes('hemlig') && !fs.readFileSync(path.join(M, 'in/fran_homey.json'), 'utf8').includes('hemlig'));
-  prov('egna tips tas emot, ogiltiga och andras nekas', r.rader['rm40.gg'][0][0][2] === 'Den här!' && r.rader['bm30.gg'][0] === nu && !r.rader['rm41.aa'] && !r.rader['rm42.gg'] && !r.rader['rm43.gg'] && !r.rader['rm44.gg'] && !r.rader['bm46.gg'] && r.rader['rm45.gg'][0][0].length === 3 && r.rader['rm45.gg'][0][0][1] <= nu + 5);
+  prov('egna tips tas emot, ogiltiga och andras nekas', r.rader['rm40.gg'][0][0][2] === 'Den här!' && r.rader['bm30.gg'][0] === nu && r.rader['xm30.gg'][0] === nu && !r.rader['xm47.gg'] && !r.rader['xm48.aa'] && !r.rader['rm41.aa'] && !r.rader['rm42.gg'] && !r.rader['rm43.gg'] && !r.rader['rm44.gg'] && !r.rader['bm46.gg'] && r.rader['rm45.gg'][0][0].length === 3 && r.rader['rm45.gg'][0][0][1] <= nu + 5);
   await vanta(800); h = las('film_sedda_v2');
   prov('tipset kom till Homey, och hemmets tips är orörda', h['rm40.gg'][0][0][0] === 'aa' && h['rm30.aa'][0].length === 2 && h['rm31.aa']);
   /* Aviseringar. */
@@ -114,6 +114,8 @@ if (!KVAR) (async () => {
   prov('en första avisering till varje ny enhet, och inga om gamla tips', a.length === 1 && b.length === 1 && a[0].titel === 'Aviseringarna är på' && !osignerade);
   h = las('film_sedda_v2'); h['rm50.aa'] = [[['gg', nu + 1, 'Se den']], nu + 1]; satt('film_sedda_v2', h); await ny(); b = t2();
   prov('ett tips skickas en gång, bara till mottagaren', b.length === 1 && b[0].titel === 'Alex tipsar dig om Film 50' && b[0].text === '”Se den”' && b[0].url === '#film/50' && !t1().length);
+  h = las('film_sedda_v2'); for (const k of ['m57', 't58', 'm59']) h['r' + k + '.aa'] = [[['gg', nu + 1, '']], nu + 1]; satt('film_sedda_v2', h); await ny(); b = t2();
+  prov('flera titlar på en gång blir en avisering', b.length === 1 && b[0].titel === 'Alex tipsar dig om 3 titlar' && /Film 57/.test(b[0].text) && b[0].url === '#tipslistan');
   T1.svar = 500; await synk(KOD, { 'rt51.gg':[[['aa', nu + 1, '']], nu + 1] }); h = las('film_sedda_v2'); h['rm56.aa'] = [[['gg', nu + 1, '']], nu + 1]; satt('film_sedda_v2', h); await ny(600); const forst = t1().length;
   prov('ett tillfälligt fel hos en telefon stoppar inte de andra', t2().length === 1); T1.svar = 201; await ny(); a = t1();
   prov('ett tips som inte gick fram skickas igen', !forst && a.length === 1 && a[0].url === '#serie/51' && a[0].titel.startsWith('Gäst'));
@@ -131,7 +133,7 @@ if (!KVAR) (async () => {
   T1.svar = 410; h = las('film_sedda_v2'); h['rm52.gg'] = [[['aa', nu + 2, '']], nu + 2]; satt('film_sedda_v2', h); await ny(); T1.svar = 201;
   prov('en enhet som slutat ta emot tas bort', las('film_sedda_v2')['naaaaaaaa.aa'][0] === 0 && las('film_sedda_v2')['m603.aa'][0] === 8);
   prov('tipset som inte gick fram väntar', !t1().length && minne().vantar.length === 1);
-  h = las('film_sedda_v2'); h['rm54.gg'] = [[['aa', nu + 2, 'Och den här']], nu + 2]; h['rm55.gg'] = [[['aa', nu + 2, '']], nu + 2]; satt('film_sedda_v2', h); await ny();
+  h = las('film_sedda_v2'); h['rm54.gg'] = [[['aa', nu + 2, 'Och den här']], nu + 2]; h['rm55.gg'] = [[['aa', nu + 3, '']], nu + 3]; satt('film_sedda_v2', h); await ny();
   h = las('film_sedda_v2'); h['bm55.aa'] = [nu + 3, nu + 3]; h['naaaaaaaa.aa'] = [T1.rad, nu + 9]; satt('film_sedda_v2', h); await ny(); a = t1();
   prov('och kommer en gång när telefonen är på igen, utan det som stängts', a.map((x) => x.url).sort().join() === '#film/52,#film/54' && !minne().vantar.length);
   await ny(); prov('bara en gång', !t1().length);
