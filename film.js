@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.24.0';
+const FILM_VERSION = 'v1.24.1';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -1122,7 +1122,6 @@ async function ritaHem() {
     + m.filter((k) => UTBUD[k]).map((k) => chip(k, tjNamn(k), logga({ k, logo:UTBUD[k].logo }))).join('') + '</div></div>';
   /* Utan valda tjänster går det inte att säga vad som ingår. */
   if (!m.length && !DEMO) h += '<p class="demo">Välj ' + dina() + ' tjänster, så syns det vad som ingår. <a class="lank" style="min-height:0" href="#tjanster">Välj tjänster</a></p>';
-  h += valdaRad();
   if (filterPa(TYP)) {
     hem.innerHTML = h + '<div class="sek-h" style="margin-top:12px"><h2 id="antal">&nbsp;</h2></div><div id="filtrerat"></div>';
     galleri($('filtrerat'), TYP, KALLA, filterPar(TYP), { salla:filterSalla(TYP), antal:$('antal'), betyg:F.sort === 'betyg' });
@@ -1977,11 +1976,6 @@ const valda = () => [...(KALLA === 'hyr' ? ['Hyr & Köp'] : []), ...aktiva(TYP).
 function hemKnappar() {
   const n = valda().length;
   return '<div class="hemval"><button class="chip' + (n ? ' vald' : '') + '" data-gor="filter" aria-label="Filter' + (n ? ', ' + n + ' val gjorda' : '') + '">' + IK.filter + '<span>Filter</span>' + (n ? '<em>' + n + '</em>' : '') + '</button>' + sortVal('hem', F.sort) + '</div>';
-}
-/* Vad som är valt. Det rensas i filtret, inte här. */
-function valdaRad() {
-  const l = [...valda(), ...(F.sort ? [SORT.find((x) => x[0] === F.sort)[1]] : [])];
-  return l.length ? '<div class="valda"><p>' + l.map(esc).join(' · ') + '</p></div>' : '';
 }
 /* Bara märkena ändras – sidan ritas inte om, så att man står kvar där man är. */
 let markTid = 0;
