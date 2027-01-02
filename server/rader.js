@@ -50,14 +50,12 @@ function nyare(a, b) {
   for (const k of Object.keys(b)) if (!a[k] || (b[k][1] > a[k][1] && JSON.stringify(b[k][0]) !== JSON.stringify(a[k][0]))) ut[k] = b[k];
   return ut;
 }
-/* Raden som någon av personerna i vilka får se den, eller null. Namn och betyg får alla se.
-   Sparade, tjänster, stängda tips och enheter med aviseringar är personens egna. Av andras tips syns bara de
+/* Raden som någon av personerna i vilka får se den, eller null. Namn, betyg och Sparade får alla se,
+   för Slumpa låter det som flera har sparat gå före. Tjänster, stängda tips och enheter med aviseringar är personens egna. Av andras tips syns bara de
    som är till en själv, inte vilka fler som fick dem. */
 function synlig(k, v, vilka) {
   const m = RAD.exec(k); if (!m || !Array.isArray(v)) return null;
-  if (/^[pmt]/.test(k) || vilka.includes(m[2])) return v;
-  /* Tv:n hemma får också allas Sparade, för Slumpa låter det som flera har sparat gå före. */
-  if (k[0] === 's' && vilka.includes('tv')) return v;
+  if (/^[pmts]/.test(k) || vilka.includes(m[2])) return v;
   if (k[0] !== 'r' || !Array.isArray(v[0])) return null;
   const till = v[0].filter((x) => Array.isArray(x) && vilka.includes(x[0]));
   return till.length ? [till, v[1]] : null;
