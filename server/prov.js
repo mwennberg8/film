@@ -70,6 +70,7 @@ if (!KVAR) (async () => {
   prov('rätt kod släpps in som rätt person', r.kod === 200 && r.id === 'gg');
   prov('namn, andras betyg, nyckel och gemensamma tjänster följer med', r.rader['p.aa'][0] === 'Alex' && r.rader['m603.aa'][0] === 8 && r.falt.nyckel === 'provnyckel' && r.mina[0] === 'netflix');
   prov('andras Sparade, tjänster och betyg utan namn följer inte med', !r.rader['sm9.aa'] && !r.rader['j.aa'] && !r.rader['m1.0']);
+  { const { synlig } = require('./rader.js'), v = [1, 5, 5]; prov('tv:n får allas Sparade men inte deras tjänster eller enheter, andra får bara sina egna', synlig('sm9.aa', v, ['tv']) === v && !synlig('j.aa', [['svt'], 5], ['tv']) && !synlig('nabcdefgh.aa', [0, 5], ['tv']) && !synlig('sm9.aa', v, ['gg']) && synlig('sm9.gg', v, ['gg']) === v); }
   prov('bara appens adress får CORS', r.cors === 'https://mwennberg8.github.io' && !(await synk(KOD, {}, { fran:'https://ond.example' })).cors);
   prov('svaret innehåller varken koder eller deras hash', !/inbjudna/.test(JSON.stringify(r)) && !JSON.stringify(r).includes(KOD));
   prov('avstängd kod får 403', (await synk(AV, {})).kod === 403);
