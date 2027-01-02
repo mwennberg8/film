@@ -23,7 +23,7 @@
  */
 'use strict';
 /* Appens egen version. Höjs vid varje ändring. Visas längst ner på sidan Inställningar. */
-const FILM_VERSION = 'v1.22.1';
+const FILM_VERSION = 'v1.23.0';
 /* Appens egen adress, mwennberg8.github.io/film/. Till och med v1.10.0 låg den i /dashboard/film/, inuti
    Dashboard-appens område, och då räknade Android den och dess aviseringar till Dashboard. Den gamla adressen
    fungerar fortfarande, för dem som har den på hemskärmen, tv-appen och väggplattan, och laddar sidan härifrån (GAMMAL). */
@@ -126,6 +126,9 @@ const mitt = (f) => (DEMO ? (f in DEMOVAL ? DEMOVAL[f] : FALT[f]) : val(f));
 const radMina = () => { const id = jagId(), r = id && seddData()['j.' + id]; return r && Array.isArray(r[0]) ? r[0] : mitt('mina') || []; };
 /* I samma rad ligger det man har ändrat om vad som är dolt: 'd:<k>' = dold, 'v:<k>' = visas fast den är dold från början. */
 const arDoldval = (k) => /^[dv]:/.test(k), mina = () => radMina().filter((k) => !arDoldval(k));
+/* En annans tjänster, och allas tillsammans. Den som inte valt några har de gemensamma. */
+const minaFor = (id) => { const r = seddData()['j.' + id]; return (r && Array.isArray(r[0]) ? r[0] : mitt('mina') || []).filter((k) => !arDoldval(k)); };
+const allasMina = (ids) => [...new Set(ids.flatMap(minaFor))];
 const DOLDSTD = ['p283'];   // Crunchyroll
 /* Dolda tjänster. En man har valt under "Vilka har du?" är aldrig dold. */
 function dolda() {
@@ -595,7 +598,8 @@ const tjNamn = (k) => (TJ[k] ? TJ[k].namn : (UTBUD && UTBUD[k] ? UTBUD[k].namn :
 const KANAL = /\s+amazon channel$/i;
 const platt = (n) => String(n).replace(KANAL, '').toLowerCase().replace(/[^a-zåäö0-9+]/g, '');
 const utanKanaler = (l, alla) => l.filter((x) => !x.kanal || !alla.some((y) => !y.kanal && platt(y.namn) === platt(x.namn)));
-function erbjudanden(wp) {
+/* m = tjänsterna som räknas som ens egna. I Slumpa och Svajpa är det allas som tittar. */
+function erbjudanden(wp, m = mina()) {
   const se = (wp && wp.results && wp.results.SE) || {};
   const rader = (...ns) => {
     const ut = [];
@@ -605,7 +609,7 @@ function erbjudanden(wp) {
     }
     return ut;
   };
-  const m = mina(), abo = rader('flatrate'), gratis = rader('free', 'ads');
+  const abo = rader('flatrate'), gratis = rader('free', 'ads');
   /* SVT Play ligger ibland under abonnemang, men kostar ingenting. */
   for (const a of abo.filter((x) => TJ[x.k] && TJ[x.k].gratis)) if (!gratis.some((g) => g.k === a.k)) gratis.push(a);
   gratis.sort((a, b) => !!(TJ[a.k] && TJ[a.k].villkor) - !!(TJ[b.k] && TJ[b.k].villkor));
@@ -974,7 +978,7 @@ async function upptack(typ, kalla, par, sida = 1) {
   else if (kalla === 'allt') p.with_watch_monetization_types = 'flatrate|free|ads|rent|buy';
   else {
     const u = await utbud();
-    const ids = (kalla === 'mina' ? mina() : [kalla]).flatMap((k) => (u[k] ? u[k].ids : []));
+    const ids = (Array.isArray(kalla) ? kalla : kalla === 'mina' ? mina() : [kalla]).flatMap((k) => (u[k] ? u[k].ids : []));
     if (!ids.length) return { results:[], total_pages:0 };
     p.with_watch_providers = ids.join('|'); p.with_watch_monetization_types = 'flatrate|free|ads';
   }
@@ -1055,16 +1059,16 @@ async function markera(el) {
   } catch (e) { /* utan märke – titeln går att öppna ändå */ }
 }
 /* Urvalet på startsidan och i listorna. Det man själv sparat, betygsatt eller sökt fram visas alltid. */
-function uppfyller(krav, e) {
+function uppfyller(krav, e, m = mina()) {
   if ((krav === 'allt' || krav === 'hyr') && baraDold(e)) return false;
   if (krav === 'allt') return true;
   if (krav === 'hyr') return !e.mina.length && !e.andra.length && !e.gratis.length && (e.hyr.length > 0 || e.kop.length > 0);
-  if (krav === 'mina') return e.mina.length > 0 || e.gratis.some((x) => mina().includes(x.k));
+  if (krav === 'mina') return e.mina.length > 0 || e.gratis.some((x) => m.includes(x.k));
   return [...e.mina, ...e.andra, ...e.gratis].some((x) => x.k === krav);
 }
 /* Är en viss tjänst vald ska beskedet gälla den, inte en annan man också har. */
-function domFor(krav, e) {
-  if (krav === 'mina' && !e.mina.length) krav = (e.gratis.find((x) => mina().includes(x.k)) || {}).k;
+function domFor(krav, e, m = mina()) {
+  if (krav === 'mina' && !e.mina.length) krav = (e.gratis.find((x) => m.includes(x.k)) || {}).k;
   const g = e.gratis.find((x) => x.k === krav), a = [...e.mina, ...e.andra].find((x) => x.k === krav);
   return g ? { typ:'gratis', t:g, kort:'Gratis' } : (a ? { typ:e.mina.includes(a) ? 'ingar' : 'andra', t:a, kort:e.mina.includes(a) ? 'Ingår' : 'Ingår ej' } : dom(e));
 }
@@ -1415,8 +1419,12 @@ function tittarRad() {
   return p.length ? '<div class="sltitt" role="group" aria-label="Vilka tittar?">' + p.map((x) => '<button data-tittar="' + esc(x.id) + '" aria-pressed="' + valda.includes(x.id) + '"><i style="background:' + fargAv(x.id) + '">' + bokstav(x.id) + '</i><span>' + esc(x.namn) + '</span></button>').join('') + '</div>' : '';
 }
 function sattTittar(l) { if (DEMO) SLUMP.demo = l; else lsSet(TITTARSPAR, l); }
-const slKallaText = (k) => (k === 'mina' ? 'Ingår i ' + dina() + ' tjänster' : 'Allt, även hyra');
-const slKalla = () => (SLUMP.kalla === 'allt' || !mina().length ? 'allt' : 'mina');
+/* Tittar man flera räknas allas tjänster ihop (v1.23.0). */
+const slMina = () => { const l = tittar(); return l.length ? allasMina(l) : mina(); };
+const slKallaText = (k) => { const l = tittar(); return k === 'mina' ? 'Ingår i ' + (l.length && (l.length > 1 || l[0] !== jagId()) ? 'era' : dina()) + ' tjänster' : 'Allt, även hyra'; };
+const slKalla = () => (SLUMP.kalla === 'allt' || !slMina().length ? 'allt' : 'mina');
+/* "Ingår i HBO Max hos Lisa" när det är någon annan av dem som har tjänsten. */
+const slVar = (t, d) => varText(t, d) + (d && d.hos ? ' hos ' + d.hos.map(namnPa).join(', ').replace(/, ([^,]*)$/, ' och $1') : '');
 /* Genrerna heter olika för film och serier hos TMDB. Med de egna namnen duger filmbetygen även till serier. */
 const genreNamn = (typ, ids) => GENRER.filter((g) => gId(g, typ) && (ids || []).includes(gId(g, typ))).map((g) => g[0]);
 /* Vad en person tycker om: egna betyg, och per genre hur mycket över eller under det vanliga de ligger. */
@@ -1467,6 +1475,7 @@ function slFilter(typ, f) {
 /* bort = titlar som inte ska med. Slumpa visar tre åt gången och inte samma igen, Svajpa vill ha fler. */
 async function slumpaFram(ids, typ, krav, filter, { antal = 3, bort = (k) => SLVISADE.has(k), sparat = false } = {}) {
   const fil = slFilter(typ, filter), minst = filter.sprak ? 10 : 40;
+  const egna = mina(), allas = ids.length ? allasMina(ids) : egna;
   const titlar = (await seddaTitlar()).filter((x) => x.t), smak = ids.map((id) => smakAv(id, titlar)), tv = typ === 'tv';
   /* { m603:['rr49ro', …] }: vilka av dem som har sparat titeln. */
   const sparare = {}; if (sparat) for (const id of ids) for (const k of sparadeAv(id)) if (k[0] === typ[0]) (sparare[k] = sparare[k] || []).push(id);
@@ -1493,7 +1502,7 @@ async function slumpaFram(ids, typ, krav, filter, { antal = 3, bort = (k) => SLV
       for (const [k, v] of Object.entries(fil.par)) p[k] = k === 'vote_count.gte' || k === 'vote_average.gte' ? Math.max(v, p[k] || 0) : v;
       if (fil.ar) { const [a, b] = fil.ar; if (!p[dag + '.gte'] || p[dag + '.gte'] < a) p[dag + '.gte'] = a; if (p[dag + '.lte'] > b) p[dag + '.lte'] = b; if (p[dag + '.gte'] > p[dag + '.lte']) { svar.push(1); return; } }
     }
-    const hamtaSida = async (n) => { const j = await upptack(typ, krav, p, n); svar.push(1); for (const t of j.results || []) med(t); return j; };
+    const hamtaSida = async (n) => { const j = await upptack(typ, krav === 'mina' ? allas : krav, p, n); svar.push(1); for (const t of j.results || []) med(t); return j; };
     /* Med filter kan träffarna vara få: börja från början och ta några sidor till på måfå. */
     if (fil.pa) {
       const j = await hamtaSida(1), fler = Array.from({ length:Math.min(j.total_pages || 1, 10) - 1 }, (x, i) => i + 2);
@@ -1518,9 +1527,11 @@ async function slumpaFram(ids, typ, krav, filter, { antal = 3, bort = (k) => SLV
   const l = [...kand.values()].filter((x) => x.urval || !fil.baraUrvalet).map((x) => ({ ...x, p:poang(x) })).sort((a, b) => b.p - a.p);
   /* Går den att se? Kollas bara så långt ner i listan som behövs. */
   let imdbFel = null;
-  const garAttSe = async (x, e) => {
-    if (!uppfyller(krav, e) || !(e.mina.length || e.gratis.length || e.andra.length || e.hyr.length || e.kop.length) || (filter.betyg && !await overBetyg(typ, x.t, Number(filter.betyg)))) return false;
-    x.d = domFor(krav, e); return true;
+  const garAttSe = async (x, wp) => {
+    const e = erbjudanden(wp, allas); e.mina.sort((a, b) => egna.includes(b.k) - egna.includes(a.k));   // helst på en tjänst man har själv
+    if (!uppfyller(krav, e, allas) || !(e.mina.length || e.gratis.length || e.andra.length || e.hyr.length || e.kop.length) || (filter.betyg && !await overBetyg(typ, x.t, Number(filter.betyg)))) return false;
+    x.d = domFor(krav, e, allas); if (x.d.typ === 'ingar' && !egna.includes(x.d.t.k)) x.d.hos = ids.filter((id) => minaFor(id).includes(x.d.t.k));
+    return true;
   };
   /* Det sparade först. Flest som har sparat går före, sedan poängen. */
   const sparade = [], iTur = lotta(Object.keys(sparare).filter((k) => !bort(k) && !ids.some((id) => betygAv(k, id))), Infinity, () => 1).sort((a, b) => sparare[b].length - sparare[a].length);
@@ -1528,7 +1539,7 @@ async function slumpaFram(ids, typ, krav, filter, { antal = 3, bort = (k) => SLV
     try {
       const j = await tmdb(typ + '/' + k.slice(1), { language:'sv-SE', append_to_response:'watch/providers,keywords' + (tv ? '' : ',release_dates') });
       const x = { t:{ ...j, genre_ids:j.genre_ids || (j.genres || []).map((y) => y.id) }, lankar:[], av:sparare[k] };
-      if (!fil.lokalt(x.t) || !fil.hel(j) || !await garAttSe(x, erbjudanden(j['watch/providers']))) return;
+      if (!fil.lokalt(x.t) || !fil.hel(j) || !await garAttSe(x, j['watch/providers'])) return;
       x.p = poang(x); sparade.push(x);
     } catch (e) { if (/^imdb/.test(e.kod)) imdbFel = e; }
   }));
@@ -1537,7 +1548,7 @@ async function slumpaFram(ids, typ, krav, filter, { antal = 3, bort = (k) => SLV
   const ga = (x) => { if (x && !valda.includes(x)) valda.push(x); };
   for (let i = 0; i < l.length && i < 90; i += 15) {
     await Promise.all(l.slice(i, i + 15).map(async (x) => {
-      try { if (await garAttSe(x, erbjudanden(await tmdb(typ + '/' + x.t.id + '/watch/providers')))) bra.push(x); } catch (e) { if (/^imdb/.test(e.kod)) imdbFel = e; }
+      try { if (await garAttSe(x, await tmdb(typ + '/' + x.t.id + '/watch/providers'))) bra.push(x); } catch (e) { if (/^imdb/.test(e.kod)) imdbFel = e; }
     }));
     if (arter.every((f) => bra.some((x) => f(x.t))) && bra.length >= antal) break;
   }
@@ -1582,7 +1593,7 @@ function visaSlumpFilter() {
   ovrig.innerHTML = '<div class="seg" role="group" aria-label="Film eller serie"><button data-sltyp="movie" aria-pressed="' + film + '">Filmer</button><button data-sltyp="tv" aria-pressed="' + !film + '">Serier</button></div><div class="filtersida">'
     /* Från Svajpa väljs även tittarna här. I Slumpa står de på sidan före. */
     + (svFilter && personer().length ? '<fieldset class="fgrupp"><legend>Vilka tittar?</legend>' + tittarRad() + '</fieldset>' : '')
-    + (mina().length ? '<fieldset class="fgrupp"><legend>Finns på</legend><div class="fval">' + kalla('mina', slKallaText('mina')) + kalla('allt', slKallaText('allt')) + '</div></fieldset>' : '')
+    + (slMina().length ? '<fieldset class="fgrupp"><legend>Finns på</legend><div class="fval">' + kalla('mina', slKallaText('mina')) + kalla('allt', slKallaText('allt')) + '</div></fieldset>' : '')
     + fgrupp('Genre', 'genrer', GENRER.filter((g) => gId(g, SLUMP.typ)), 'Välj gärna flera. Det räcker att en av dem stämmer.')
     + fgrupp('Tema', 'tema', TEMAN, 'Välj gärna flera. Det räcker att ett av dem stämmer.')
     + fgrupp('Ta inte med', 'utan', UTAN.filter((x) => gId(x, SLUMP.typ)), 'Det du väljer bort är kvar nästa gång.')
@@ -1602,7 +1613,7 @@ function ritaSlumpa() {
     const k = typ[0] + t.id, mitt = mittAv(k), bilden = TVLAGE && t.backdrop_path;
     return '<div class="slk"><a href="' + adress(typ, t.id) + '"><span class="affisch">' + ritad(t) + (bilden || t.poster_path ? '<img src="' + esc(bilden ? bild(bilden, 'w780') : bild(t.poster_path, 'w342')) + '" alt="" style="position:relative">' : '') + sparMarke(typ[0] + t.id) + '</span><span class="slt"><b>' + esc(titelAv(t)) + '</b><small>'
       + esc([arAv(t), genreNamn(typ, t.genre_ids).sort((x, y) => SLF.genrer.includes(y) - SLF.genrer.includes(x)).slice(0, 2).map((g) => GENRER.find((y) => y[0] === g)[1]).join(', '), b ? 'IMDb\u00a0' + betygText(b) : 'TMDB\u00a0' + betygText(t.vote_average)].filter(Boolean).join(' · ')) + '</small>'
-      + '<span class="slv ' + (d ? d.typ : '') + '">' + (d && d.t ? logga(d.t) : '') + esc(varText(t, d)) + '</span><em>' + esc(varfor) + '</em></span></a>'
+      + '<span class="slv ' + (d ? d.typ : '') + '">' + (d && d.t ? logga(d.t) : '') + esc(slVar(t, d)) + '</span><em>' + esc(varfor) + '</em></span></a>'
       /* Knappen gäller den som använder enheten, inte alla som tittar. */
       + (mitt ? '<span class="slsedd" role="img" aria-label="Sett, du gav ' + mitt.b + ' av 10">' + IK.bock + 'Sett' + IK.stjarna + mitt.b + '</span>' : jag && !TVLAGE ? '<button class="slsedd" data-settk="' + k + '" aria-label="Redan sett ' + esc(titelAv(t)) + '">' + IK.bock + 'Redan sett</button>' : '') + '</div>';
   };
@@ -1657,7 +1668,7 @@ let SV = null, svFilter = false;   // svFilter = filtret öppnades härifrån
 const SVNEJ = 'film_svajpnej', SVNEJDAGAR = 7;
 const svNej = () => { const l = DEMO ? {} : lsGet(SVNEJ, {}) || {}, nu = dagNr(); return Object.fromEntries(Object.entries(l).filter((x) => nu - x[1] < SVNEJDAGAR)); };
 const svSattNej = (k, pa) => { if (DEMO) return; const l = svNej(); if (pa) l[k] = dagNr(); else delete l[k]; lsSet(SVNEJ, l); };
-const svNyckel = () => JSON.stringify([DEMO, jagId(), SLUMP.typ, slKalla(), tittar(), SLF, radMina()]);
+const svNyckel = () => JSON.stringify([DEMO, jagId(), SLUMP.typ, slKalla(), tittar(), SLF, slMina(), radMina()]);
 function visaSvajpa() {
   ++tur;
   if (!jagId() || TVLAGE) { location.replace('#slumpa'); return; }
@@ -1700,7 +1711,7 @@ function svKort(x) {
   e.innerHTML = ritad(t) + (t.poster_path ? '<img src="' + esc(bild(t.poster_path, 'w780')) + '" alt="" draggable="false">' : '')
     + '<span class="svst ja" aria-hidden="true">Vill se</span><span class="svst nej" aria-hidden="true">Inte nu</span>'
     + '<div class="svt"><h2>' + esc(titelAv(t)) + '</h2><p class="svf"></p>'
-    + '<p class="slv ' + (x.d ? x.d.typ : '') + '">' + (x.d && x.d.t ? logga(x.d.t) : '') + esc(varText(t, x.d)) + '</p><p class="svv"></p>'
+    + '<p class="slv ' + (x.d ? x.d.typ : '') + '">' + (x.d && x.d.t ? logga(x.d.t) : '') + esc(slVar(t, x.d)) + '</p><p class="svv"></p>'
     + '<p class="svs"></p><p class="svm">' + esc(x.varfor) + '</p><a class="svl" draggable="false" href="' + adress(x.typ, t.id) + '">Mer om ' + (x.typ === 'tv' ? 'serien' : 'filmen') + IK.fram + '</a></div>';
   svFyll(e, x); return e;
 }
@@ -2957,7 +2968,7 @@ document.addEventListener('click', (ev) => {
   else if (d.gor === 'slfilter') { svFilter = false; ga('#slumpfilter'); }
   else if (d.gor === 'slfrensa') { SLF = SLTOMT(); slSparaUtan(); slGlom(); visaSlumpFilter(); }
   else if (d.gor === 'slfklar') { if (!svFilter) slumpa(); if (stegIn > 0) bakat(); else location.replace('#slumpa'); }
-  else if (d.tittar) { const l = tittar(), ny = l.includes(d.tittar) ? l.filter((x) => x !== d.tittar) : [...l, d.tittar]; if (ny.length) { slumpVal(() => sattTittar(ny)); if (location.hash === '#slumpfilter') b.setAttribute('aria-pressed', ny.includes(d.tittar)); } else toast('Minst en behöver titta'); }
+  else if (d.tittar) { const l = tittar(), ny = l.includes(d.tittar) ? l.filter((x) => x !== d.tittar) : [...l, d.tittar]; if (ny.length) { if (location.hash === '#slumpfilter') slFilterVal(() => sattTittar(ny), '[data-tittar="' + d.tittar + '"]'); else slumpVal(() => sattTittar(ny)); } else toast('Minst en behöver titta'); }
   else if (d.sltyp) slFilterVal(() => { SLUMP.typ = d.sltyp; }, '[data-sltyp="' + d.sltyp + '"]');
   else if (d.slkalla) slFilterVal(() => { SLUMP.kalla = d.slkalla; }, '[data-slkalla="' + d.slkalla + '"]');
   else if (d.gor === 'dashboard') tillDashboard();

@@ -69,8 +69,8 @@ if (!KVAR) (async () => {
   let r = await synk(KOD, {});
   prov('rätt kod släpps in som rätt person', r.kod === 200 && r.id === 'gg');
   prov('namn, andras betyg, nyckel och gemensamma tjänster följer med', r.rader['p.aa'][0] === 'Alex' && r.rader['m603.aa'][0] === 8 && r.falt.nyckel === 'provnyckel' && r.mina[0] === 'netflix');
-  prov('allas Sparade följer med, men inte andras tjänster eller betyg utan namn', r.rader['sm9.aa'][0] === 1 && !r.rader['j.aa'] && !r.rader['m1.0']);
-  { const { synlig } = require('./rader.js'), v = [1, 5, 5]; prov('alla får allas Sparade men inte deras tjänster eller enheter', synlig('sm9.aa', v, ['gg']) === v && synlig('sm9.aa', v, ['tv']) === v && !synlig('j.aa', [['svt'], 5], ['gg']) && !synlig('nabcdefgh.aa', [0, 5], ['gg'])); }
+  prov('allas Sparade och tjänster följer med, men inte betyg utan namn', r.rader['sm9.aa'][0] === 1 && r.rader['j.aa'][0][0] === 'svt' && !r.rader['m1.0']);
+  { const { synlig } = require('./rader.js'), v = [1, 5, 5]; prov('alla får allas Sparade och tjänster, men inte deras stängda tips eller enheter', synlig('sm9.aa', v, ['gg']) === v && synlig('j.aa', v, ['tv']) === v && !synlig('bm9.aa', [5, 5], ['gg']) && !synlig('nabcdefgh.aa', [0, 5], ['gg'])); }
   prov('bara appens adress får CORS', r.cors === 'https://mwennberg8.github.io' && !(await synk(KOD, {}, { fran:'https://ond.example' })).cors);
   prov('svaret innehåller varken koder eller deras hash', !/inbjudna/.test(JSON.stringify(r)) && !JSON.stringify(r).includes(KOD));
   prov('avstängd kod får 403', (await synk(AV, {})).kod === 403);
